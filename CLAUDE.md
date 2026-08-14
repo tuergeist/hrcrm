@@ -4,7 +4,16 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Status
 
-No code exists yet — this repo currently contains only `readme.md` (process spec, German) and this file. There is no build/lint/test tooling to document because no implementation has started. Update this file with real commands and architecture once code lands.
+Next.js scaffold with shadcn/ui is set up (App Router, TypeScript, Tailwind v4). No CRM features implemented yet.
+
+## Commands
+
+- `npm run dev` — dev server (Turbopack)
+- `npm run build` — production build
+- `npm run lint` — ESLint
+- `npx shadcn@latest add <component>` — add a shadcn/ui component
+
+No test runner configured yet — add one (and document the single-test command here) when the first TDD spec lands.
 
 ## What this is
 
@@ -14,9 +23,20 @@ Pipeline stages (see `readme.md` for full detail, in German):
 
 `identifiziert → angeschrieben → angenommen → video gesendet → video gesehen → geantwortet → termin gemacht → vertrag`
 
-Odoo CRM pipeline naming used in practice: `Recherchiert → Angefragt → Vernetzt → Video raus → Im Gespräch → Angebot`.
+Pipeline naming used in practice (originally an Odoo CRM naming convention, kept as the working vocabulary even though this is now a custom build): `Recherchiert → Angefragt → Vernetzt → Video raus → Im Gespräch → Angebot`.
 
 Weekly cadence: Monday research + contact finding, Tue/Wed LinkedIn connection requests, Friday video block (Loom, 90s) for that week's accepted connections, then day-4/day-10 follow-ups. Compliance constraints matter here: cold email requires prior consent (§ 7 UWG) so first contact goes via LinkedIn, Art. 14 DSGVO info is due at first contact, and a Löschkonzept (deletion policy) must be maintained — see "Rahmen" section in `readme.md`.
+
+## Architecture (decided, not yet implemented)
+
+Custom-built, not Odoo — Odoo exists in this org only for the website and is not integrated with the CRM workflow. Single-tenant, multi-user.
+
+- **Web app**: Next.js, UI built with shadcn/ui. API routes handle CRUD for companies/contacts/pipeline stages.
+- **Database**: Postgres.
+- **Deployment**: containerized, runs on the org's own k8s cluster.
+- **Background work** (BfA scraper, future scheduled jobs): a separate worker process, NOT inside Next.js request handlers — Next.js has no built-in scheduler/queue. Runs as a k8s CronJob, writes directly to the same Postgres DB the web app reads. Add a queue (BullMQ + Redis) only if concurrent/retry-capable scraping is needed; a plain CronJob is the default until that's proven necessary.
+- **Spec workflow**: Spec-Kit for spec-driven development (SDD) — write the spec before implementing a feature.
+- **Testing**: TDD — write the failing test before the implementation, for every feature.
 
 ## Planned: BfA job scraper
 
