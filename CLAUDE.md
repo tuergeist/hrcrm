@@ -12,8 +12,14 @@ Next.js scaffold with shadcn/ui is set up (App Router, TypeScript, Tailwind v4).
 - `npm run build` — production build
 - `npm run lint` — ESLint
 - `npx shadcn@latest add <component>` — add a shadcn/ui component
+- `docker compose up --build` — run app + Postgres locally in containers
+- `cp .env.example .env` — local env file (DATABASE_URL)
 
 No test runner configured yet — add one (and document the single-test command here) when the first TDD spec lands.
+
+## Local development
+
+`docker-compose.yml` runs the app and a Postgres DB for local testing. The `db` service is not published to the host — only the `app` container reaches it, via the compose network (`db:5432`). Use `docker compose exec db psql -U hrcrm` for direct DB access if needed.
 
 ## What this is
 

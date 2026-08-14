@@ -4,10 +4,9 @@ Grobstruktur der Arbeiten. Details je Punkt kommen in eigene Specs (Spec-Kit), s
 
 ## Setup
 
-- [ ] Next.js-Projekt aufsetzen (App Router, shadcn/ui)
-- [ ] Postgres-Anbindung (Schema-Migrationstool festlegen)
-- [ ] k8s-Manifeste: Web-App-Deployment
-- [ ] k8s-Manifeste: Worker/CronJob-Grundgerüst
+- [x] Next.js-Projekt aufsetzen (App Router, shadcn/ui)
+- [x] Docker Compose für lokale Entwicklung (App + Postgres, DB-Port nicht published)
+- [ ] Postgres-Anbindung im Code (Schema-Migrationstool festlegen)
 
 ## Spec: Datenmodell
 
@@ -32,3 +31,4 @@ Grobstruktur der Arbeiten. Details je Punkt kommen in eigene Specs (Spec-Kit), s
 
 - [ ] Auth (Multi-User, einfache Rollen?)
 - [ ] LinkedIn-Schritt: manuell bleiben oder Automatisierung prüfen
+- [ ] k8s-Manifeste (Web-App-Deployment, Worker/CronJob) — erstmal zurückgestellt, lokal läuft alles über Docker Compose
