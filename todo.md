@@ -6,15 +6,15 @@ Grobstruktur der Arbeiten. Details je Punkt kommen in eigene Specs (Spec-Kit), s
 
 - [x] Next.js-Projekt aufsetzen (App Router, shadcn/ui)
 - [x] Docker Compose für lokale Entwicklung (App + Postgres, DB-Port nicht published)
-- [ ] Postgres-Anbindung im Code (Schema-Migrationstool festlegen)
+- [x] Postgres-Anbindung im Code (Prisma ORM, Migrationstool: `prisma migrate`)
 
 ## Spec: Datenmodell
 
-Spec fertig: `specs/001-crm-datenmodell/spec.md`. Als Nächstes: `/speckit-plan`, dann `/speckit-tasks` und Umsetzung als Prisma-Schema.
+Umgesetzt: `specs/001-crm-datenmodell/` (Plan, Tasks, neun Prisma-Modelle + Service-Layer in `src/server/db/`). Noch offen: Löschfrist-Konstante (`DELETION_RETENTION_MONTHS`) braucht Sign-off fürs Löschkonzept, bevor produktiv genutzt.
 
 - [x] Firmen, Kontakte, Vakanzen, Pipeline-Stufen, Video-Events, Follow-ups
 - [x] Löschkonzept / DSGVO-Fristen als Datenmodell-Konzept
-- [ ] Plan + Umsetzung als Prisma-Schema (`prisma/schema.prisma`)
+- [x] Plan + Umsetzung als Prisma-Schema (`prisma/schema.prisma`)
 
 ## Spec: Web-App (CRM-Kern)
 

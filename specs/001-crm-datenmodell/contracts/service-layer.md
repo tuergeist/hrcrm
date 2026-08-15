@@ -4,6 +4,12 @@ This feature has no HTTP/REST surface — it is the persistence layer only (see 
 
 Each function signature below is the unit the TDD cycle targets: a failing test against this signature comes first, then the implementation.
 
+## `setQualification(companyId: string, qualified: boolean, exclusionReason?: ExclusionReason, exclusionReasonNote?: string): Promise<Company>`
+
+- Lives in `src/server/db/company.ts` (the other functions in this contract live in `src/server/db/outreach-sequence.ts`).
+- Rejects (throws) when `qualified` is `false` and no `exclusionReason` is given — Prisma's schema DSL can't express this cross-column constraint as a DB CHECK, so it's enforced here (data-model.md "Company").
+- When `qualified` is `true`, clears any prior `exclusionReason`/`exclusionReasonNote` (a requalified company carries no exclusion reason).
+
 ## `advancePipelineStage(sequenceId: string, stage: PipelineStage, changedAt?: Date): Promise<OutreachSequence>`
 
 - Inserts a `PipelineStageChange` row and updates `OutreachSequence.currentStage` in one transaction.

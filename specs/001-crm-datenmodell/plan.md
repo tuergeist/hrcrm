@@ -31,7 +31,7 @@ Persist the outbound-CRM domain — companies, vacancies, contacts, a repeatable
 - Migrations are never invoked from the app container's normal startup command (`npm run dev` / `CMD` stays migration-free) — confirmed the current `Dockerfile`/`docker-compose.yml` already comply; this feature only adds files under `prisma/migrations/`.
 - TDD is mandatory (CLAUDE.md): every model/service function in this feature gets a failing test (schema-level invariant test or service-function test) before its implementation.
 
-**Scale/Scope**: Single-tenant, small internal multi-user team. Nine Prisma models (`Company`, `Vacancy`, `Contact`, `OutreachSequence`, `PipelineStageChange`, `ConnectionRequest`, `VideoEvent`, `FollowUp`, `Closure`) plus five enums — see `data-model.md`.
+**Scale/Scope**: Single-tenant, small internal multi-user team. Nine Prisma models (`Company`, `Vacancy`, `Contact`, `OutreachSequence`, `PipelineStageChange`, `ConnectionRequest`, `VideoEvent`, `FollowUp`, `Closure`) plus six enums — see `data-model.md`.
 
 ## Constitution Check
 
@@ -81,6 +81,8 @@ src/
 ├── server/
 │   └── db/
 │       ├── client.ts            # PrismaClient singleton
+│       ├── company.ts           # setQualification (contracts/service-layer.md)
+│       ├── deletion-policy.ts   # DELETION_RETENTION_MONTHS, computeDeletionDate
 │       └── outreach-sequence.ts # service functions from contracts/service-layer.md
 ├── app/                         # existing, unmodified by this feature
 ├── components/                  # existing, unmodified by this feature
