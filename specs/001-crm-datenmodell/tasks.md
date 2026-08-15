@@ -28,10 +28,10 @@ Single Next.js project (per plan.md): `prisma/schema.prisma`, `src/server/db/`, 
 
 **Purpose**: Test tooling and the second Postgres database integration tests run against.
 
-- [ ] T001 [P] Add `vitest` devDependency and `test` / `test:watch` npm scripts to `package.json` (research.md §1)
-- [ ] T002 [P] Create `vitest.config.ts` at repo root: split `tests/unit/**` (no DB) and `tests/integration/**` (against `hrcrm_test`), Node environment, no Turbopack coupling (research.md §1)
-- [ ] T003 [P] Create `.env.test` with `DATABASE_URL=postgres://hrcrm:hrcrm@db:5432/hrcrm_test`, wired into `vitest.config.ts`'s integration project (quickstart.md §4)
-- [ ] T004 Create the `hrcrm_test` database once via `docker compose exec db psql -U hrcrm -d hrcrm -c "CREATE DATABASE hrcrm_test"` (quickstart.md §4) — start the stack first with `docker compose up -d --build` if not already running
+- [X] T001 [P] Add `vitest` devDependency and `test` / `test:watch` npm scripts to `package.json` (research.md §1)
+- [X] T002 [P] Create `vitest.config.ts` at repo root: split `tests/unit/**` (no DB) and `tests/integration/**` (against `hrcrm_test`), Node environment, no Turbopack coupling (research.md §1)
+- [X] T003 [P] Create `.env.test` with `DATABASE_URL=postgres://hrcrm:hrcrm@db:5432/hrcrm_test`, wired into `vitest.config.ts`'s integration project (quickstart.md §4)
+- [X] T004 Create the `hrcrm_test` database once via `docker compose exec db psql -U hrcrm -d hrcrm -c "CREATE DATABASE hrcrm_test"` (quickstart.md §4) — start the stack first with `docker compose up -d --build` if not already running
 
 **Checkpoint**: `docker compose exec app npm test` runs (no test files yet, exits clean) against a reachable `hrcrm_test` database.
 
@@ -43,8 +43,8 @@ Single Next.js project (per plan.md): `prisma/schema.prisma`, `src/server/db/`, 
 
 **⚠️ CRITICAL**: Blocks all of Phase 3 onward.
 
-- [ ] T005 Create the `PrismaClient` singleton in `src/server/db/client.ts` (plan.md "Project Structure")
-- [ ] T006 [P] Create the integration-test truncation helper in `tests/integration/helpers/reset-db.ts` — truncates the tables a test file touched, called from each test file's `afterEach` (research.md §2: per-test-file truncation, not transactional rollback)
+- [X] T005 Create the `PrismaClient` singleton in `src/server/db/client.ts` (plan.md "Project Structure")
+- [X] T006 [P] Create the integration-test truncation helper in `tests/integration/helpers/reset-db.ts` — truncates the tables a test file touched, called from each test file's `afterEach` (research.md §2: per-test-file truncation, not transactional rollback)
 
 **Checkpoint**: Foundation ready — user story implementation can now begin.
 
@@ -58,13 +58,13 @@ Single Next.js project (per plan.md): `prisma/schema.prisma`, `src/server/db/`, 
 
 ### Tests for User Story 1 ⚠️ write first, confirm they fail
 
-- [ ] T007 [P] [US1] Failing integration test in `tests/integration/company.test.ts`: create a `Company` (name, website, location, employeeCountEstimate, source, sourceNote) and read it back by id/list query (Acceptance Scenario 1)
-- [ ] T008 [P] [US1] Failing integration test in `tests/integration/vacancy.test.ts`: attach two `Vacancy` rows (title, onlineSince, listingUrl, screenshotUrl) to one `Company`; both are individually retrievable and correctly associated (Acceptance Scenario 2)
+- [X] T007 [P] [US1] Failing integration test in `tests/integration/company.test.ts`: create a `Company` (name, website, location, employeeCountEstimate, source, sourceNote) and read it back by id/list query (Acceptance Scenario 1)
+- [X] T008 [P] [US1] Failing integration test in `tests/integration/vacancy.test.ts`: attach two `Vacancy` rows (title, onlineSince, listingUrl, screenshotUrl) to one `Company`; both are individually retrievable and correctly associated (Acceptance Scenario 2)
 
 ### Implementation for User Story 1
 
-- [ ] T009 [US1] Add `CompanySource` enum and the `Company` model (base fields only — no `qualified`/`exclusionReason` yet, those are US2) plus the `Vacancy` model and `Company.vacancies` relation to `prisma/schema.prisma` (data-model.md "Company", "Vacancy")
-- [ ] T010 [US1] Generate and apply the migration: `docker compose exec app npx prisma migrate dev --name add_company_vacancy` (also regenerates the Prisma Client) — confirm T007 and T008 now pass
+- [X] T009 [US1] Add `CompanySource` enum and the `Company` model (base fields only — no `qualified`/`exclusionReason` yet, those are US2) plus the `Vacancy` model and `Company.vacancies` relation to `prisma/schema.prisma` (data-model.md "Company", "Vacancy")
+- [X] T010 [US1] Generate and apply the migration: `docker compose exec app npx prisma migrate dev --name add_company_vacancy` (also regenerates the Prisma Client) — confirm T007 and T008 now pass
 
 **Checkpoint**: User Story 1 fully functional and testable in isolation.
 
@@ -80,18 +80,18 @@ Single Next.js project (per plan.md): `prisma/schema.prisma`, `src/server/db/`, 
 
 ### Tests for User Story 2 ⚠️ write first, confirm they fail
 
-- [ ] T011 [P] [US2] Failing integration test in `tests/integration/contact.test.ts`: create two `Contact` rows for one `Company`; `isManagingDirector` is settable (Acceptance Scenario 1); attempting to set `isActive = true` on both in the same company is rejected by the DB (partial unique index, research.md §10)
-- [ ] T012 [P] [US2] Failing integration test in `tests/integration/company-qualification.test.ts`: `setQualification(companyId, false, ...)` without an `exclusionReason` throws; with an `exclusionReason` it persists `qualified = false` + the reason (Acceptance Scenario 2, FR-004); `setQualification(companyId, true)` clears any prior `exclusionReason`
-- [ ] T013 [P] [US2] Failing integration test in `tests/integration/set-active-contact.test.ts`: `setActiveContact` rejects a `contactId` that doesn't belong to `companyId`; on success exactly one contact of that company has `isActive = true` and the previously active one flips to `false`; the company's `OutreachSequence.currentStage` is untouched (contracts/service-layer.md)
+- [X] T011 [P] [US2] Failing integration test in `tests/integration/contact.test.ts`: create two `Contact` rows for one `Company`; `isManagingDirector` is settable (Acceptance Scenario 1); attempting to set `isActive = true` on both in the same company is rejected by the DB (partial unique index, research.md §10)
+- [X] T012 [P] [US2] Failing integration test in `tests/integration/company-qualification.test.ts`: `setQualification(companyId, false, ...)` without an `exclusionReason` throws; with an `exclusionReason` it persists `qualified = false` + the reason (Acceptance Scenario 2, FR-004); `setQualification(companyId, true)` clears any prior `exclusionReason`
+- [X] T013 [P] [US2] Failing integration test in `tests/integration/set-active-contact.test.ts`: `setActiveContact` rejects a `contactId` that doesn't belong to `companyId`; on success exactly one contact of that company has `isActive = true` and the previously active one flips to `false`; the company's `OutreachSequence.currentStage` is untouched (contracts/service-layer.md)
 
 ### Implementation for User Story 2
 
-- [ ] T014 [US2] Add `ExclusionReason` enum, the `Contact` model, and `Company.qualified` / `exclusionReason` / `exclusionReasonNote` fields to `prisma/schema.prisma` (data-model.md "Contact", "Company")
-- [ ] T015 [US2] Create the migration without applying it: `docker compose exec app npx prisma migrate dev --create-only --name add_contact_qualification`
-- [ ] T016 [US2] Hand-edit the generated file under `prisma/migrations/<timestamp>_add_contact_qualification/migration.sql` to append the partial unique index `CREATE UNIQUE INDEX "Contact_companyId_active_key" ON "Contact"("companyId") WHERE "isActive"` (research.md §6/§10 — Prisma's schema DSL has no native partial-index syntax)
-- [ ] T017 [US2] Apply the migration: `docker compose exec app npx prisma migrate dev` — confirm T011 now passes
-- [ ] T018 [US2] Implement `setQualification(companyId, qualified, exclusionReason?, exclusionReasonNote?)` in `src/server/db/company.ts`, enforcing "qualified = false requires exclusionReason" (data-model.md "Company" constraint) — confirm T012 now passes
-- [ ] T019 [US2] Implement `setActiveContact(companyId, contactId)` in `src/server/db/outreach-sequence.ts` (contracts/service-layer.md) — confirm T013 now passes
+- [X] T014 [US2] Add `ExclusionReason` enum, the `Contact` model, and `Company.qualified` / `exclusionReason` / `exclusionReasonNote` fields to `prisma/schema.prisma` (data-model.md "Contact", "Company")
+- [X] T015 [US2] Create the migration without applying it: `docker compose exec app npx prisma migrate dev --create-only --name add_contact_qualification`
+- [X] T016 [US2] Hand-edit the generated file under `prisma/migrations/<timestamp>_add_contact_qualification/migration.sql` to append the partial unique index `CREATE UNIQUE INDEX "Contact_companyId_active_key" ON "Contact"("companyId") WHERE "isActive"` (research.md §6/§10 — Prisma's schema DSL has no native partial-index syntax)
+- [X] T017 [US2] Apply the migration: `docker compose exec app npx prisma migrate dev` — confirm T011 now passes
+- [X] T018 [US2] Implement `setQualification(companyId, qualified, exclusionReason?, exclusionReasonNote?)` in `src/server/db/company.ts`, enforcing "qualified = false requires exclusionReason" (data-model.md "Company" constraint) — confirm T012 now passes
+- [X] T019 [US2] Implement `setActiveContact(companyId, contactId)` in `src/server/db/outreach-sequence.ts` (contracts/service-layer.md) — confirm T013 now passes
 
 **Checkpoint**: User Stories 1 AND 2 both work independently.
 
@@ -107,23 +107,23 @@ Single Next.js project (per plan.md): `prisma/schema.prisma`, `src/server/db/`, 
 
 ### Tests for User Story 3 ⚠️ write first, confirm they fail
 
-- [ ] T020 [P] [US3] Failing integration test in `tests/integration/outreach-sequence.test.ts`: `(companyId, sequenceNumber)` is unique; the DB rejects a second `isActive = true` sequence for the same company (partial unique index, research.md §6)
-- [ ] T021 [P] [US3] Failing integration test in `tests/integration/connection-request.test.ts`: `ConnectionRequest.sequenceId` is unique (1:1); `channel` is required and defaults to `LINKEDIN` (FR-006, FR-013)
-- [ ] T022 [P] [US3] Failing integration test in `tests/integration/video-event.test.ts`: `VideoEvent.sequenceId` is unique (1:1); `viewed` defaults to `false` (FR-007, FR-008)
-- [ ] T023 [P] [US3] Failing integration test in `tests/integration/follow-up.test.ts`: `(sequenceId, followUpNumber)` is unique — one `FU1` and one `FU2` coexist, a duplicate `FU1` for the same sequence is rejected (FR-009, FR-013)
-- [ ] T024 [P] [US3] Failing integration test in `tests/integration/advance-pipeline-stage.test.ts`: `advancePipelineStage` inserts a `PipelineStageChange` row and updates `OutreachSequence.currentStage` in one transaction; rejects when the sequence's `isActive = false` (contracts/service-layer.md)
-- [ ] T025 [P] [US3] Failing integration test in `tests/integration/record-response.test.ts`: `recordResponse` sets `respondedAt`/`respondedVia` and advances `currentStage` to `IM_GESPRAECH` (Acceptance Scenario 3)
-- [ ] T026 [P] [US3] Failing integration test in `tests/integration/count-contact-attempts.test.ts`: `countContactAttempts` returns 0 with none of {ConnectionRequest, VideoEvent, FollowUp×2} present, up to 4 as each is added (FR-013, SC-004)
+- [X] T020 [P] [US3] Failing integration test in `tests/integration/outreach-sequence.test.ts`: `(companyId, sequenceNumber)` is unique; the DB rejects a second `isActive = true` sequence for the same company (partial unique index, research.md §6)
+- [X] T021 [P] [US3] Failing integration test in `tests/integration/connection-request.test.ts`: `ConnectionRequest.sequenceId` is unique (1:1); `channel` is required and defaults to `LINKEDIN` (FR-006, FR-013)
+- [X] T022 [P] [US3] Failing integration test in `tests/integration/video-event.test.ts`: `VideoEvent.sequenceId` is unique (1:1); `viewed` defaults to `false` (FR-007, FR-008)
+- [X] T023 [P] [US3] Failing integration test in `tests/integration/follow-up.test.ts`: `(sequenceId, followUpNumber)` is unique — one `FU1` and one `FU2` coexist, a duplicate `FU1` for the same sequence is rejected (FR-009, FR-013)
+- [X] T024 [P] [US3] Failing integration test in `tests/integration/advance-pipeline-stage.test.ts`: `advancePipelineStage` inserts a `PipelineStageChange` row and updates `OutreachSequence.currentStage` in one transaction; rejects when the sequence's `isActive = false` (contracts/service-layer.md)
+- [X] T025 [P] [US3] Failing integration test in `tests/integration/record-response.test.ts`: `recordResponse` sets `respondedAt`/`respondedVia` and advances `currentStage` to `IM_GESPRAECH` (Acceptance Scenario 3)
+- [X] T026 [P] [US3] Failing integration test in `tests/integration/count-contact-attempts.test.ts`: `countContactAttempts` returns 0 with none of {ConnectionRequest, VideoEvent, FollowUp×2} present, up to 4 as each is added (FR-013, SC-004)
 
 ### Implementation for User Story 3
 
-- [ ] T027 [US3] Add `PipelineStage`, `Channel`, `FollowUpNumber` enums and the `OutreachSequence`, `PipelineStageChange`, `ConnectionRequest`, `VideoEvent`, `FollowUp` models to `prisma/schema.prisma` (data-model.md)
-- [ ] T028 [US3] Create the migration without applying it: `docker compose exec app npx prisma migrate dev --create-only --name add_outreach_sequence`
-- [ ] T029 [US3] Hand-edit the generated file under `prisma/migrations/<timestamp>_add_outreach_sequence/migration.sql` to append the partial unique index `CREATE UNIQUE INDEX "OutreachSequence_companyId_active_key" ON "OutreachSequence"("companyId") WHERE "isActive"` (research.md §6)
-- [ ] T030 [US3] Apply the migration: `docker compose exec app npx prisma migrate dev` — confirm T020–T023 now pass
-- [ ] T031 [US3] Implement `advancePipelineStage(sequenceId, stage, changedAt?)` in `src/server/db/outreach-sequence.ts` (contracts/service-layer.md) — confirm T024 now passes
-- [ ] T032 [US3] Implement `recordResponse(sequenceId, respondedAt, channel)` in `src/server/db/outreach-sequence.ts` — base behavior only (set response fields, advance stage via `advancePipelineStage`); the Closure-reopening behavior is added in US4 (contracts/service-layer.md) — confirm T025 now passes
-- [ ] T033 [US3] Implement `countContactAttempts(sequenceId)` in `src/server/db/outreach-sequence.ts` (contracts/service-layer.md) — confirm T026 now passes
+- [X] T027 [US3] Add `PipelineStage`, `Channel`, `FollowUpNumber` enums and the `OutreachSequence`, `PipelineStageChange`, `ConnectionRequest`, `VideoEvent`, `FollowUp` models to `prisma/schema.prisma` (data-model.md)
+- [X] T028 [US3] Create the migration without applying it: `docker compose exec app npx prisma migrate dev --create-only --name add_outreach_sequence`
+- [X] T029 [US3] Hand-edit the generated file under `prisma/migrations/<timestamp>_add_outreach_sequence/migration.sql` to append the partial unique index `CREATE UNIQUE INDEX "OutreachSequence_companyId_active_key" ON "OutreachSequence"("companyId") WHERE "isActive"` (research.md §6)
+- [X] T030 [US3] Apply the migration: `docker compose exec app npx prisma migrate dev` — confirm T020–T023 now pass
+- [X] T031 [US3] Implement `advancePipelineStage(sequenceId, stage, changedAt?)` in `src/server/db/outreach-sequence.ts` (contracts/service-layer.md) — confirm T024 now passes
+- [X] T032 [US3] Implement `recordResponse(sequenceId, respondedAt, channel)` in `src/server/db/outreach-sequence.ts` — base behavior only (set response fields, advance stage via `advancePipelineStage`); the Closure-reopening behavior is added in US4 (contracts/service-layer.md) — confirm T025 now passes
+- [X] T033 [US3] Implement `countContactAttempts(sequenceId)` in `src/server/db/outreach-sequence.ts` (contracts/service-layer.md) — confirm T026 now passes
 
 **Checkpoint**: User Stories 1, 2 AND 3 all work independently — this is the spec's stated MVP (spec.md US3 "Why this priority": "Gemeinsam mit Story 1 und 2 bildet das bereits ein nutzbares MVP").
 
@@ -139,18 +139,18 @@ Single Next.js project (per plan.md): `prisma/schema.prisma`, `src/server/db/`, 
 
 ### Tests for User Story 4 ⚠️ write first, confirm they fail
 
-- [ ] T034 [P] [US4] Failing unit test (no DB) in `tests/unit/deletion-policy.test.ts`: `computeDeletionDate(closedAt)` returns `closedAt + DELETION_RETENTION_MONTHS` months (research.md §9)
-- [ ] T035 [P] [US4] Failing integration test in `tests/integration/closure.test.ts`: `Closure.sequenceId` is unique (1:1) (data-model.md "Closure")
-- [ ] T036 [P] [US4] Failing integration test in `tests/integration/close-sequence.test.ts`: `closeSequence` creates a `Closure` and sets `OutreachSequence.isActive = false`; for `ABSAGE`/`KEINE_REAKTION` sets `followUpDate = closedAt + 3 months` and `deletionDate` via `DELETION_RETENTION_MONTHS`; for `TERMIN` leaves both null (Acceptance Scenario 1 & 2, FR-011, FR-012); rejects if the sequence already has a `Closure` (contracts/service-layer.md)
-- [ ] T037 [P] [US4] Failing integration test in `tests/integration/record-response-reopen.test.ts`: calling `recordResponse` on a sequence that already has a `Closure` deletes the `Closure` and sets `OutreachSequence.isActive = true` again (FR-014, Edge Cases)
+- [X] T034 [P] [US4] Failing unit test (no DB) in `tests/unit/deletion-policy.test.ts`: `computeDeletionDate(closedAt)` returns `closedAt + DELETION_RETENTION_MONTHS` months (research.md §9)
+- [X] T035 [P] [US4] Failing integration test in `tests/integration/closure.test.ts`: `Closure.sequenceId` is unique (1:1) (data-model.md "Closure")
+- [X] T036 [P] [US4] Failing integration test in `tests/integration/close-sequence.test.ts`: `closeSequence` creates a `Closure` and sets `OutreachSequence.isActive = false`; for `ABSAGE`/`KEINE_REAKTION` sets `followUpDate = closedAt + 3 months` and `deletionDate` via `DELETION_RETENTION_MONTHS`; for `TERMIN` leaves both null (Acceptance Scenario 1 & 2, FR-011, FR-012); rejects if the sequence already has a `Closure` (contracts/service-layer.md)
+- [X] T037 [P] [US4] Failing integration test in `tests/integration/record-response-reopen.test.ts`: calling `recordResponse` on a sequence that already has a `Closure` deletes the `Closure` and sets `OutreachSequence.isActive = true` again (FR-014, Edge Cases)
 
 ### Implementation for User Story 4
 
-- [ ] T038 [US4] Add `ClosureResult` enum and the `Closure` model to `prisma/schema.prisma` (data-model.md "Closure")
-- [ ] T039 [US4] Generate and apply the migration: `docker compose exec app npx prisma migrate dev --name add_closure` — confirm T035 now passes
-- [ ] T040 [US4] Implement `DELETION_RETENTION_MONTHS` constant and `computeDeletionDate` in `src/server/db/deletion-policy.ts` (research.md §9 — value pending Löschkonzept sign-off, but the function is ready) — confirm T034 now passes
-- [ ] T041 [US4] Implement `closeSequence(sequenceId, result, closedAt?)` in `src/server/db/outreach-sequence.ts`, using `deletion-policy.ts` (contracts/service-layer.md) — confirm T036 now passes
-- [ ] T042 [US4] Extend `recordResponse` in `src/server/db/outreach-sequence.ts` to delete an existing `Closure` and set `isActive = true` again before advancing the stage (contracts/service-layer.md) — confirm T037 now passes
+- [X] T038 [US4] Add `ClosureResult` enum and the `Closure` model to `prisma/schema.prisma` (data-model.md "Closure")
+- [X] T039 [US4] Generate and apply the migration: `docker compose exec app npx prisma migrate dev --name add_closure` — confirm T035 now passes
+- [X] T040 [US4] Implement `DELETION_RETENTION_MONTHS` constant and `computeDeletionDate` in `src/server/db/deletion-policy.ts` (research.md §9 — value pending Löschkonzept sign-off, but the function is ready) — confirm T034 now passes
+- [X] T041 [US4] Implement `closeSequence(sequenceId, result, closedAt?)` in `src/server/db/outreach-sequence.ts`, using `deletion-policy.ts` (contracts/service-layer.md) — confirm T036 now passes
+- [X] T042 [US4] Extend `recordResponse` in `src/server/db/outreach-sequence.ts` to delete an existing `Closure` and set `isActive = true` again before advancing the stage (contracts/service-layer.md) — confirm T037 now passes
 
 **Checkpoint**: All four user stories work independently and together.
 
@@ -158,8 +158,8 @@ Single Next.js project (per plan.md): `prisma/schema.prisma`, `src/server/db/`, 
 
 ## Phase 7: Polish & Cross-Cutting Concerns
 
-- [ ] T043 [P] Update the "Status" section of `CLAUDE.md` to reflect the implemented data model (nine models, five enums, `npm test` via `docker compose exec app`) instead of "No code exists yet"
-- [ ] T044 Run `quickstart.md` end to end on a clean checkout (`docker compose up -d --build` → migrate → generate → create `hrcrm_test` → `npm test`) and confirm every step matches what's documented
+- [X] T043 [P] Update the "Status" section of `CLAUDE.md` to reflect the implemented data model (nine models, five enums, `npm test` via `docker compose exec app`) instead of "No code exists yet"
+- [X] T044 Run `quickstart.md` end to end on a clean checkout (`docker compose up -d --build` → migrate → generate → create `hrcrm_test` → `npm test`) and confirm every step matches what's documented
 
 ---
 

@@ -4,19 +4,25 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Status
 
-Next.js scaffold with shadcn/ui is set up (App Router, TypeScript, Tailwind v4). No CRM features implemented yet.
+Next.js scaffold with shadcn/ui is set up (App Router, TypeScript, Tailwind v4). The CRM data model (`specs/001-crm-datenmodell`) is implemented: nine Prisma models (`Company`, `Vacancy`, `Contact`, `OutreachSequence`, `PipelineStageChange`, `ConnectionRequest`, `VideoEvent`, `FollowUp`, `Closure`) and six enums (`CompanySource`, `ExclusionReason`, `PipelineStage`, `Channel`, `FollowUpNumber`, `ClosureResult`) in `prisma/schema.prisma`, plus the service-layer functions in `src/server/db/` (`company.ts`, `outreach-sequence.ts`, `deletion-policy.ts`) that are the only sanctioned write path for the cross-table invariants (contracts/service-layer.md). No UI or API routes yet — that's the separate "Web-App (CRM-Kern)" spec (see `todo.md`).
+
+`Closure.deletionDate`'s retention period (`DELETION_RETENTION_MONTHS` in `src/server/db/deletion-policy.ts`) is a placeholder pending Löschkonzept sign-off (research.md §9) — update that one constant once confirmed.
 
 ## Commands
 
 - `docker compose up --build` — run app (hot reload) + Postgres locally
 - `docker compose exec app npx prisma migrate dev` — create/apply a migration in dev
+- `docker compose exec app npx prisma generate` — regenerate the Prisma Client only
 - `docker compose exec app npx prisma studio` — inspect DB data
 - `docker compose exec db psql -U hrcrm` — direct DB access
+- `docker compose exec app npm test` — run the full Vitest suite (unit + integration, against `hrcrm_test`)
+- `docker compose exec app npx vitest run tests/integration/company.test.ts` — run a single test file
+- `docker compose exec app npx vitest run tests/integration/company.test.ts -t "persists a company"` — run a single test by name
 - `npm run build` — production build (host, no DB needed)
 - `npm run lint` — ESLint (host)
 - `npx shadcn@latest add <component>` — add a shadcn/ui component
 
-No test runner configured yet — add one (and document the single-test command here) when the first TDD spec lands.
+Test runner: Vitest (`vitest.config.mts`). Integration tests (`tests/integration/`) run against a dedicated `hrcrm_test` Postgres database in the same `db` compose service; unit tests (`tests/unit/`) need no database. One-time setup of `hrcrm_test`: see `specs/001-crm-datenmodell/quickstart.md` §4. Test files run sequentially (`fileParallelism: false`) — they share one physical `hrcrm_test` database and truncate tables in `afterEach`, so parallel files would race each other's truncation against writes.
 
 ## Local development
 
@@ -41,7 +47,7 @@ Weekly cadence: Monday research + contact finding, Tue/Wed LinkedIn connection r
 Custom-built, not Odoo — Odoo exists in this org only for the website and is not integrated with the CRM workflow. Single-tenant, multi-user.
 
 - **Web app**: Next.js, UI built with shadcn/ui. API routes handle CRUD for companies/contacts/pipeline stages.
-- **Database**: Postgres, accessed via Prisma ORM (`prisma/schema.prisma`).
+- **Database**: Postgres, accessed via Prisma ORM (`prisma/schema.prisma`). Prisma 7's generated client has no implicit datasource-URL connection at runtime — `src/server/db/client.ts` wires `@prisma/adapter-pg` (`PrismaPg`) explicitly using `DATABASE_URL`.
 - **Deployment**: containerized. k8s is the eventual target but out of scope for now — local dev runs via Docker Compose (see below).
 - **Background work** (BfA scraper, future scheduled jobs): a separate worker process, NOT inside Next.js request handlers — Next.js has no built-in scheduler/queue. Once k8s is back in scope, runs as a CronJob writing directly to the same Postgres DB the web app reads. Add a queue (BullMQ + Redis) only if concurrent/retry-capable scraping is needed; a plain CronJob is the default until that's proven necessary.
 - **Spec workflow**: Spec-Kit for spec-driven development (SDD) — write the spec before implementing a feature. Installed via `specify init`; use `/speckit-specify`, `/speckit-plan`, `/speckit-tasks`, `/speckit-implement`.
