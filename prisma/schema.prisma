@@ -18,6 +18,14 @@ enum CompanySource {
   SONSTIGE
 }
 
+enum ExclusionReason {
+  EIGENES_RECRUITING
+  KONZERN
+  VERMITTLER_BEAUFTRAGT
+  FUENF_PLUS_VAKANZEN
+  SONSTIGES
+}
+
 model Company {
   id                     String    @id @default(cuid())
   name                   String
@@ -26,10 +34,14 @@ model Company {
   employeeCountEstimate  Int?
   source                 CompanySource
   sourceNote             String?
+  qualified              Boolean?
+  exclusionReason        ExclusionReason?
+  exclusionReasonNote    String?
   createdAt              DateTime  @default(now())
   updatedAt              DateTime  @updatedAt
 
   vacancies              Vacancy[]
+  contacts               Contact[]
 }
 
 model Vacancy {
@@ -41,4 +53,18 @@ model Vacancy {
   listingUrl    String
   screenshotUrl String?
   createdAt     DateTime @default(now())
+}
+
+model Contact {
+  id                  String   @id @default(cuid())
+  companyId           String
+  company             Company  @relation(fields: [companyId], references: [id])
+  name                String
+  position            String
+  linkedinUrl         String
+  email               String?
+  phone               String?
+  isManagingDirector  Boolean  @default(false)
+  isActive            Boolean  @default(false)
+  createdAt           DateTime @default(now())
 }
