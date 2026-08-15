@@ -82,17 +82,17 @@ Single Next.js project: `src/app/**`, `src/server/db/**`, `src/components/**`, `
 
 ### Tests for User Story 2 ⚠️
 
-- [ ] T013 [P] [US2] Integration test for `createCompanyWithVacancy` (creates Company + Vacancy + an active OutreachSequence at RECHERCHIERT with its initial PipelineStageChange, one transaction) in `tests/integration/create-company-with-vacancy.test.ts`
-- [ ] T014 [P] [US2] Integration test for `createContact` (plain create, `isActive` defaults false, no invariant enforced here) in `tests/integration/create-contact.test.ts`
-- [ ] T015 [P] [US2] Integration test for `updateContact` (updates `name`/`position`/`linkedinUrl`/`email`/`phone`/`isManagingDirector` on an existing contact; `isActive` is untouched by the call) in `tests/integration/update-contact.test.ts`
-- [ ] T016 [P] [US2] Integration test for `recordConnectionRequestSent` (creates ConnectionRequest + advances stage to ANGEFRAGT) and `recordConnectionRequestAccepted` (sets `acceptedAt` + advances stage to VERNETZT) in `tests/integration/record-connection-request.test.ts`
+- [X] T013 [P] [US2] Integration test for `createCompanyWithVacancy` (creates Company + Vacancy + an active OutreachSequence at RECHERCHIERT with its initial PipelineStageChange, one transaction) in `tests/integration/create-company-with-vacancy.test.ts`
+- [X] T014 [P] [US2] Integration test for `createContact` (plain create, `isActive` defaults false, no invariant enforced here) in `tests/integration/create-contact.test.ts`
+- [X] T015 [P] [US2] Integration test for `updateContact` (updates `name`/`position`/`linkedinUrl`/`email`/`phone`/`isManagingDirector` on an existing contact; `isActive` is untouched by the call) in `tests/integration/update-contact.test.ts`
+- [X] T016 [P] [US2] Integration test for `recordConnectionRequestSent` (creates ConnectionRequest + advances stage to ANGEFRAGT) and `recordConnectionRequestAccepted` (sets `acceptedAt` + advances stage to VERNETZT) in `tests/integration/record-connection-request.test.ts`
 
 ### Implementation for User Story 2
 
-- [ ] T017 [P] [US2] Implement `createCompanyWithVacancy(input): Promise<Company>` in `src/server/db/company.ts` (`contracts/server-actions.md` §`/companies/new`) — depends on T013
-- [ ] T018 [P] [US2] Implement `createContact(companyId, data): Promise<Contact>` in new `src/server/db/contact.ts` — depends on T014
-- [ ] T019 [US2] Implement `updateContact(contactId, data): Promise<Contact>` in `src/server/db/contact.ts` (`contracts/server-actions.md` §`/companies/[id]`, same field set/validation as `createContact`) — depends on T015; sequential after T018 (same file)
-- [ ] T020 [P] [US2] Implement `recordConnectionRequestSent` and `recordConnectionRequestAccepted` in new `src/server/db/connection-request.ts` (each wraps its `advancePipelineStage` call in one transaction) — depends on T016
+- [X] T017 [P] [US2] Implement `createCompanyWithVacancy(input): Promise<Company>` in `src/server/db/company.ts` (`contracts/server-actions.md` §`/companies/new`) — depends on T013
+- [X] T018 [P] [US2] Implement `createContact(companyId, data): Promise<Contact>` in new `src/server/db/contact.ts` — depends on T014
+- [X] T019 [US2] Implement `updateContact(contactId, data): Promise<Contact>` in `src/server/db/contact.ts` (`contracts/server-actions.md` §`/companies/[id]`, same field set/validation as `createContact`) — depends on T015; sequential after T018 (same file)
+- [X] T020 [P] [US2] Implement `recordConnectionRequestSent` and `recordConnectionRequestAccepted` in new `src/server/db/connection-request.ts` (each wraps its `advancePipelineStage` call in one transaction) — depends on T016
 - [ ] T021 [US2] Create `src/app/companies/new/actions.ts` — `createCompany(formData)` Server Action: `zod`-validate Firma+Vakanz fields, call `createCompanyWithVacancy`, `redirect(/companies/${company.id})` — depends on T017
 - [ ] T022 [US2] Create `src/app/companies/new/page.tsx` — Firma+Vakanz form, `action={createCompany}` — depends on T021
 - [ ] T023 [US2] Create `src/app/companies/[id]/actions.ts` with `setCompanyQualification` (calls existing `setQualification`), `addContact` (calls `createContact`), `updateContact` (calls `updateContact`), `setActiveContactAction` (calls existing `setActiveContact`), `sendConnectionRequest`, `acceptConnectionRequest`; each `revalidatePath` per `contracts/server-actions.md`'s table — depends on T018, T019, T020

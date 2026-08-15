@@ -1,4 +1,7 @@
-import type { ExclusionReason } from "../../generated/prisma/enums";
+import type {
+  CompanySource,
+  ExclusionReason,
+} from "../../generated/prisma/enums";
 import type { CompanyModel } from "../../generated/prisma/models/Company";
 import type { CompanyGetPayload } from "../../generated/prisma/models/Company";
 import { prisma } from "./client";
@@ -25,6 +28,67 @@ export type CompanyDetail = Omit<CompanyDetailRow, "sequences"> & {
   activeSequence: CompanyDetailRow["sequences"][number] | null;
   closedSequences: CompanyDetailRow["sequences"];
 };
+
+/** Input for {@link createCompanyWithVacancy} (contracts/server-actions.md `/companies/new`). */
+export type CreateCompanyWithVacancyInput = {
+  name: string;
+  location: string;
+  source: CompanySource;
+  website?: string;
+  employeeCountEstimate?: number;
+  sourceNote?: string;
+  vacancy: {
+    title: string;
+    onlineSince: Date;
+    listingUrl: string;
+  };
+};
+
+/**
+ * Manually captures a company + its first vacancy + an active
+ * OutreachSequence at RECHERCHIERT (sequenceNumber 1) with its initial
+ * PipelineStageChange, in one nested create (FR-003). This is the "out of
+ * scope, no invariant beyond FK integrity" path
+ * specs/001-crm-datenmodell/contracts/service-layer.md already documents -
+ * not a call to startOutreachSequence, since a brand-new company can never
+ * collide with an existing sequenceNumber.
+ */
+export async function createCompanyWithVacancy(
+  input: CreateCompanyWithVacancyInput,
+): Promise<CompanyModel> {
+  const startedAt = new Date();
+
+  return prisma.company.create({
+    data: {
+      name: input.name,
+      location: input.location,
+      source: input.source,
+      website: input.website,
+      employeeCountEstimate: input.employeeCountEstimate,
+      sourceNote: input.sourceNote,
+      vacancies: {
+        create: [
+          {
+            title: input.vacancy.title,
+            onlineSince: input.vacancy.onlineSince,
+            listingUrl: input.vacancy.listingUrl,
+          },
+        ],
+      },
+      sequences: {
+        create: {
+          sequenceNumber: 1,
+          currentStage: "RECHERCHIERT",
+          isActive: true,
+          startedAt,
+          stageChanges: {
+            create: { stage: "RECHERCHIERT", changedAt: startedAt },
+          },
+        },
+      },
+    },
+  });
+}
 
 /**
  * Sets a company's qualification decision (FR-004). Enforces the one

@@ -75,9 +75,12 @@ Manual (not encoded as a filter) qualification criteria from the spec still appl
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
 shell commands, and other important information, read the current plan:
-`specs/002-bfa-scraper/plan.md` (BfA-Scraper: standalone worker, no UI/API;
-reuses the `specs/001-crm-datenmodell/plan.md` schema/service layer for
-Firmen/Kontakte/Vakanzen/Pipeline, adds only a `ScraperRun` log entity and a
-unique index on `Vacancy.listingUrl`).
-Test runner: Vitest (see plan's Technical Context + research.md §12).
+`specs/003-web-app-crm-kern/plan.md` (Web-App CRM-Kern: Next.js App Router UI
+— five routes + a closed-companies archive, Server Components for reads,
+Server Actions for writes, no separate API layer. Reuses the
+`specs/001-crm-datenmodell/plan.md` schema/service layer for every write it
+already governs; adds thin new `src/server/db` read/write functions per
+`contracts/server-actions.md`, plus one behavior fix to `startOutreachSequence`
+for FR-017 reopen support, research.md §6).
+Test runner: Vitest (see plan's Technical Context + research.md §5).
 <!-- SPECKIT END -->
