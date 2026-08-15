@@ -26,9 +26,12 @@ Umgesetzt: `specs/001-crm-datenmodell/` (Plan, Tasks, neun Prisma-Modelle + Serv
 
 ## Spec: BfA-Scraper (Worker)
 
-- [ ] Client für jobsuche-api (Suche, Details, Logo)
-- [ ] Qualifizierungsfilter (20–200 MA, Anzeige > 45 Tage, Ausschlusskriterien)
-- [ ] Scheduling (CronJob-Intervall, Dedup gegen bestehende Firmen)
+Umgesetzt: `specs/002-bfa-scraper/` (Plan, Tasks, Worker in `src/worker/bfa-scraper.ts` + `src/server/bfa/`). Manuell startbar: `docker compose exec app npm run scraper:bfa`. CronJob-Scheduling selbst bleibt zurückgestellt (siehe „Offen/später" — k8s-Manifeste).
+
+- [x] Client für jobsuche-api (Suche, Details, Logo)
+- [x] Qualifizierungsfilter (Anzeige > 45 Tage automatisch, 5+ parallele Vakanzen automatisch ausgeschlossen; 20–200 MA und die übrigen Ausschlusskriterien bleiben manuelle Prüfung bei der Durchsicht)
+- [x] Dedup gegen bestehende Firmen (manuell oder vom Scraper angelegt) + Lauf-Serialisierung (Advisory Lock)
+- [ ] Scheduling (CronJob-Intervall) — der Worker-Befehl selbst ist bereit, das eigentliche CronJob-Manifest ist Teil von „k8s-Manifeste" unten
 
 ## Offen / später
 

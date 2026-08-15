@@ -6,6 +6,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Next.js scaffold with shadcn/ui is set up (App Router, TypeScript, Tailwind v4). The CRM data model (`specs/001-crm-datenmodell`) is implemented: nine Prisma models (`Company`, `Vacancy`, `Contact`, `OutreachSequence`, `PipelineStageChange`, `ConnectionRequest`, `VideoEvent`, `FollowUp`, `Closure`) and six enums (`CompanySource`, `ExclusionReason`, `PipelineStage`, `Channel`, `FollowUpNumber`, `ClosureResult`) in `prisma/schema.prisma`, plus the service-layer functions in `src/server/db/` (`company.ts`, `outreach-sequence.ts`, `deletion-policy.ts`) that are the only sanctioned write path for the cross-table invariants (contracts/service-layer.md). No UI or API routes yet — that's the separate "Web-App (CRM-Kern)" spec (see `todo.md`).
 
+The BfA job scraper (`specs/002-bfa-scraper`) is implemented as a standalone worker script — see "BfA job scraper" below. One more Prisma model (`ScraperRun`) and a unique index on `Vacancy.listingUrl` were added for it.
+
 `Closure.deletionDate`'s retention period (`DELETION_RETENTION_MONTHS` in `src/server/db/deletion-policy.ts`) is a placeholder pending Löschkonzept sign-off (research.md §9) — update that one constant once confirmed.
 
 ## Commands
@@ -18,6 +20,7 @@ Next.js scaffold with shadcn/ui is set up (App Router, TypeScript, Tailwind v4).
 - `docker compose exec app npm test` — run the full Vitest suite (unit + integration, against `hrcrm_test`)
 - `docker compose exec app npx vitest run tests/integration/company.test.ts` — run a single test file
 - `docker compose exec app npx vitest run tests/integration/company.test.ts -t "persists a company"` — run a single test by name
+- `docker compose exec app npm run scraper:bfa` — run the BfA scraper once (`tsx src/worker/bfa-scraper.ts`); exits `0`/`1`, prints the `ScraperRun` id + counts
 - `npm run build` — production build (host, no DB needed)
 - `npm run lint` — ESLint (host)
 - `npx shadcn@latest add <component>` — add a shadcn/ui component
@@ -49,27 +52,32 @@ Custom-built, not Odoo — Odoo exists in this org only for the website and is n
 - **Web app**: Next.js, UI built with shadcn/ui. API routes handle CRUD for companies/contacts/pipeline stages.
 - **Database**: Postgres, accessed via Prisma ORM (`prisma/schema.prisma`). Prisma 7's generated client has no implicit datasource-URL connection at runtime — `src/server/db/client.ts` wires `@prisma/adapter-pg` (`PrismaPg`) explicitly using `DATABASE_URL`.
 - **Deployment**: containerized. k8s is the eventual target but out of scope for now — local dev runs via Docker Compose (see below).
-- **Background work** (BfA scraper, future scheduled jobs): a separate worker process, NOT inside Next.js request handlers — Next.js has no built-in scheduler/queue. Once k8s is back in scope, runs as a CronJob writing directly to the same Postgres DB the web app reads. Add a queue (BullMQ + Redis) only if concurrent/retry-capable scraping is needed; a plain CronJob is the default until that's proven necessary.
+- **Background work** (BfA scraper, future scheduled jobs): a separate worker process, NOT inside Next.js request handlers — Next.js has no built-in scheduler/queue. The BfA scraper (`src/worker/bfa-scraper.ts`) is implemented this way already, writing directly to the same Postgres DB the web app reads; it's a one-shot `tsx` script (`npm run scraper:bfa`), not a daemon. Once k8s is back in scope, a CronJob calls that same command on a schedule — no code change needed for that. Add a queue (BullMQ + Redis) only if concurrent/retry-capable scraping is needed; a plain CronJob is the default until that's proven necessary.
 - **Spec workflow**: Spec-Kit for spec-driven development (SDD) — write the spec before implementing a feature. Installed via `specify init`; use `/speckit-specify`, `/speckit-plan`, `/speckit-tasks`, `/speckit-implement`.
 - **Testing**: TDD — write the failing test before the implementation, for every feature.
 
-## Planned: BfA job scraper
+## BfA job scraper (implemented)
 
-Next piece to build: a scraper/client against the Bundesagentur für Arbeit job search API to find postings matching flexible criteria (region, company size, days online, etc. — see "Recherche" step in `readme.md`).
+A standalone worker script (`src/worker/bfa-scraper.ts`), invoked manually via `docker compose exec app npm run scraper:bfa` (never automatic, never part of `docker compose up` — same convention as migrations). Queries the Bundesagentur für Arbeit Jobsuche API for open vacancies in a configurable region, imports new companies/vacancies into the CRM at `PipelineStage.RECHERCHIERT`, deduplicates against already-known companies/vacancies, auto-excludes employers with 5+ parallel open postings, and logs one `ScraperRun` row per execution (`docker compose exec app npx prisma studio` → `ScraperRun`, latest row by `startedAt`, is currently the only way to see a run's outcome — no CRM UI view yet).
 
-Reference: https://github.com/bundesAPI/jobsuche-api (community-documented, unofficial)
+Reference: https://github.com/bundesAPI/jobsuche-api (community-documented, unofficial). Base URL confirmed against the live `openapi.yaml`: `https://rest.arbeitsagentur.de/jobboerse/jobsuche-service`.
 
-- Auth: static API key `jobboerse-jobsuche` passed via `X-API-Key` header.
-- Search: `GET /pc/v6/jobs` — filter by `was` (title), `wo` (location), `arbeitszeit`, `befristung`, `angebotsart`, etc.
-- Details: `GET /pc/v4/jobdetails/{encryptedJobCode}` — full posting text/employer info.
-- Employer logo: `GET /ct/v1/arbeitgeberlogo/{kundennummerHash}` — 404 if none exists, treat as normal.
+- Auth: static API key (default `jobboerse-jobsuche`) via `X-API-Key` header — env `BFA_API_KEY`.
+- Search: `GET /pc/v6/jobs` (`src/server/bfa/client.ts`'s `searchJobs`) — paginates on `wo` (env `BFA_SEARCH_REGION`, **required**, no default) and `veroeffentlichtseit=100` (the API's max recency window; there's no server-side "older than N days" filter).
+- Details: `GET /pc/v4/jobdetails/{encryptedJobCode}` (`getJobDetails`) — full posting text/employer info, `ersteVeroeffentlichungsdatum` is the age-filter's source of truth.
+- Employer logo: `GET /ct/v1/arbeitgeberlogo/{kundennummerHash}` (`getEmployerLogo`) — 404 treated as normal (no logo), never blocks the company import; not persisted (`Company` has no logo field).
+- Age filter (`src/server/bfa/qualify.ts`'s `checkAge`): computed client-side, `>45 days` since `ersteVeroeffentlichungsdatum` — missing/unparseable dates import anyway (left "undetermined", not excluded).
+- Auto-exclusion (`groupPostingsByEmployer`): 5+ postings for the same employer (by `kundennummerHash`, else normalized name) in one run → that `Company` is created via the existing `setQualification` with `exclusionReason = FUENF_PLUS_VAKANZEN`; vacancy import itself is unaffected.
+- Dedup + concurrency safety (`src/server/bfa/import.ts`): company/vacancy matching against already-known rows (manual or scraper-created), plus a Postgres advisory lock (`acquireRunLock`/`releaseRunLock`) serializing runs — a second run started while one is in progress exits as a no-op `FAILED` run.
 
-Qualification criteria from the spec to encode as filters/exclusions: 20–200 Mitarbeiter, Anzeige online > 45 Tage; exclude companies with an in-house recruiting team, Konzerne, already-engaged Personalvermittler, or 5+ parallel vacancies.
+Manual (not encoded as a filter) qualification criteria from the spec still apply at review time: 20–200 Mitarbeiter, exclude companies with an in-house recruiting team, Konzerne, or an already-engaged Personalvermittler.
 
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
 shell commands, and other important information, read the current plan:
-`specs/001-crm-datenmodell/plan.md` (Datenmodell: Prisma schema + service
-layer for Firmen/Kontakte/Vakanzen/Pipeline; no UI/API in this feature).
-Test runner: Vitest (see plan's Technical Context + research.md §1).
+`specs/002-bfa-scraper/plan.md` (BfA-Scraper: standalone worker, no UI/API;
+reuses the `specs/001-crm-datenmodell/plan.md` schema/service layer for
+Firmen/Kontakte/Vakanzen/Pipeline, adds only a `ScraperRun` log entity and a
+unique index on `Vacancy.listingUrl`).
+Test runner: Vitest (see plan's Technical Context + research.md §12).
 <!-- SPECKIT END -->
