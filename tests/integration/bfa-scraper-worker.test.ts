@@ -1,9 +1,12 @@
+import { Client } from "pg";
 import { afterEach, describe, expect, it } from "vitest";
 import type { BfaClient, JobDetails, JobSummary } from "../../src/server/bfa/client";
 import type { BfaConfig } from "../../src/server/bfa/config";
 import { prisma } from "../../src/server/db/client";
 import { runScraperOnce } from "../../src/worker/bfa-scraper";
 import { resetDb } from "./helpers/reset-db";
+
+const RUN_LOCK_KEY = 918273645; // must match src/server/bfa/import.ts
 
 const config: BfaConfig = {
   apiBaseUrl: "https://bfa.test/jobsuche-service",
@@ -169,5 +172,38 @@ describe("bfa-scraper worker", () => {
     expect(companies).toHaveLength(PAGE_SIZE);
     const vacancies = await prisma.vacancy.findMany();
     expect(vacancies).toHaveLength(PAGE_SIZE);
+  });
+
+  it("exits as a controlled no-op when another run already holds the advisory lock", async () => {
+    const lockHolder = new Client({ connectionString: process.env.DATABASE_URL });
+    await lockHolder.connect();
+    await lockHolder.query("SELECT pg_try_advisory_lock($1)", [RUN_LOCK_KEY]);
+
+    try {
+      const client: BfaClient = {
+        async searchJobs() {
+          throw new Error("searchJobs should never be called while locked");
+        },
+        async getJobDetails() {
+          throw new Error("getJobDetails should never be called while locked");
+        },
+        async getEmployerLogo() {
+          return null;
+        },
+      };
+
+      const run = await runScraperOnce(client, config);
+
+      expect(run.status).toBe("FAILED");
+      expect(run.errorMessage).toBe("another run is already in progress");
+
+      const companies = await prisma.company.findMany();
+      expect(companies).toHaveLength(0);
+      const vacancies = await prisma.vacancy.findMany();
+      expect(vacancies).toHaveLength(0);
+    } finally {
+      await lockHolder.query("SELECT pg_advisory_unlock($1)", [RUN_LOCK_KEY]);
+      await lockHolder.end();
+    }
   });
 });

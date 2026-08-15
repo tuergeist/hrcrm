@@ -1,7 +1,12 @@
 import { createBfaClient, type BfaClient } from "../server/bfa/client";
 import { loadBfaConfig, type BfaConfig } from "../server/bfa/config";
 import { checkAge } from "../server/bfa/qualify";
-import { findOrCreateCompany, importVacancyIfNew } from "../server/bfa/import";
+import {
+  acquireRunLock,
+  findOrCreateCompany,
+  importVacancyIfNew,
+  releaseRunLock,
+} from "../server/bfa/import";
 import type { ScraperRunModel } from "../generated/prisma/models/ScraperRun";
 import {
   finishScraperRun,
@@ -38,73 +43,91 @@ export async function runScraperOnce(
   let vacanciesFoundCount = 0;
   let companiesCreatedCount = 0;
   const autoExcludedCount = 0;
-  const duplicatesSkippedCount = 0;
+  let duplicatesSkippedCount = 0;
 
   try {
-    let page = 1;
-    while (page <= MAX_PAGES) {
-      const result = await client.searchJobs({
-        wo: config.searchRegion,
-        veroeffentlichtseit: VEROEFFENTLICHTSEIT,
-        page,
-        size: PAGE_SIZE,
+    const locked = await acquireRunLock();
+    if (!locked) {
+      return await finishScraperRun(run.id, {
+        status: "FAILED",
+        errorMessage: "another run is already in progress",
+        vacanciesFoundCount,
+        companiesCreatedCount,
+        autoExcludedCount,
+        duplicatesSkippedCount,
+        warnings,
       });
-      vacanciesFoundCount += result.stellenangebote.length;
-
-      for (const posting of result.stellenangebote) {
-        let jobDetails;
-        try {
-          jobDetails = await client.getJobDetails(posting.hashId);
-        } catch (err) {
-          warnings.push(
-            `getJobDetails failed for ${posting.hashId}: ${err instanceof Error ? err.message : String(err)}`,
-          );
-          continue;
-        }
-
-        const age = checkAge(jobDetails.ersteVeroeffentlichungsdatum);
-        if (age === "NOT_OLDER_THAN_45_DAYS") {
-          continue;
-        }
-
-        const { company, wasCreated } = await findOrCreateCompany({
-          name: posting.arbeitgeber,
-          location: posting.arbeitsort?.ort ?? "",
-          source: "BA",
-        });
-        if (wasCreated) {
-          companiesCreatedCount++;
-        }
-
-        await importVacancyIfNew({
-          companyId: company.id,
-          title: jobDetails.stellenangebotsTitel,
-          onlineSince:
-            jobDetails.ersteVeroeffentlichungsdatum != null
-              ? new Date(jobDetails.ersteVeroeffentlichungsdatum)
-              : null,
-          listingUrl: jobDetails.listingUrl,
-        });
-
-        const logoHash = jobDetails.arbeitgeberKundennummerHash;
-        if (logoHash) {
-          try {
-            await client.getEmployerLogo(logoHash);
-          } catch (err) {
-            warnings.push(
-              `getEmployerLogo failed for ${logoHash}: ${err instanceof Error ? err.message : String(err)}`,
-            );
-          }
-        }
-      }
-
-      if (result.stellenangebote.length < PAGE_SIZE) {
-        break;
-      }
-      page++;
     }
 
-    return finishScraperRun(run.id, {
+    {
+      let page = 1;
+      while (page <= MAX_PAGES) {
+        const result = await client.searchJobs({
+          wo: config.searchRegion,
+          veroeffentlichtseit: VEROEFFENTLICHTSEIT,
+          page,
+          size: PAGE_SIZE,
+        });
+        vacanciesFoundCount += result.stellenangebote.length;
+
+        for (const posting of result.stellenangebote) {
+          let jobDetails;
+          try {
+            jobDetails = await client.getJobDetails(posting.hashId);
+          } catch (err) {
+            warnings.push(
+              `getJobDetails failed for ${posting.hashId}: ${err instanceof Error ? err.message : String(err)}`,
+            );
+            continue;
+          }
+
+          const age = checkAge(jobDetails.ersteVeroeffentlichungsdatum);
+          if (age === "NOT_OLDER_THAN_45_DAYS") {
+            continue;
+          }
+
+          const { company, wasCreated } = await findOrCreateCompany({
+            name: posting.arbeitgeber,
+            location: posting.arbeitsort?.ort ?? "",
+            source: "BA",
+          });
+          if (wasCreated) {
+            companiesCreatedCount++;
+          }
+
+          const { wasCreated: vacancyWasCreated } = await importVacancyIfNew({
+            companyId: company.id,
+            title: jobDetails.stellenangebotsTitel,
+            onlineSince:
+              jobDetails.ersteVeroeffentlichungsdatum != null
+                ? new Date(jobDetails.ersteVeroeffentlichungsdatum)
+                : null,
+            listingUrl: jobDetails.listingUrl,
+          });
+          if (!wasCreated || !vacancyWasCreated) {
+            duplicatesSkippedCount++;
+          }
+
+          const logoHash = jobDetails.arbeitgeberKundennummerHash;
+          if (logoHash) {
+            try {
+              await client.getEmployerLogo(logoHash);
+            } catch (err) {
+              warnings.push(
+                `getEmployerLogo failed for ${logoHash}: ${err instanceof Error ? err.message : String(err)}`,
+              );
+            }
+          }
+        }
+
+        if (result.stellenangebote.length < PAGE_SIZE) {
+          break;
+        }
+        page++;
+      }
+    }
+
+    return await finishScraperRun(run.id, {
       status: "SUCCESS",
       vacanciesFoundCount,
       companiesCreatedCount,
@@ -122,6 +145,8 @@ export async function runScraperOnce(
       duplicatesSkippedCount,
       warnings,
     });
+  } finally {
+    await releaseRunLock();
   }
 }
 
