@@ -10,7 +10,12 @@ import type { OutreachSequenceModel } from "../../generated/prisma/models/Outrea
 import { addMonths, computeDeletionDate } from "./deletion-policy";
 import { prisma } from "./client";
 
-/** One card on the pipeline board (contracts/server-actions.md `/pipeline`). */
+/**
+ * One card on the pipeline board (contracts/server-actions.md `/pipeline`).
+ * The `qualified`/`connectionRequest*`/`videoViewed`/`responded` fields back
+ * the quick-action eligibility check (research.md §4, data-model.md) -
+ * additive over the original 003 shape.
+ */
 export type PipelineBoardEntry = {
   sequenceId: string;
   companyId: string;
@@ -18,6 +23,11 @@ export type PipelineBoardEntry = {
   location: string;
   activeContactName: string | null;
   vacancyTitle: string | null;
+  qualified: boolean | null;
+  connectionRequestSent: boolean;
+  connectionRequestAccepted: boolean;
+  videoViewed: boolean;
+  responded: boolean;
 };
 
 /**
@@ -291,6 +301,8 @@ export async function getActivePipelineBoard(): Promise<
           vacancies: { orderBy: { onlineSince: "desc" }, take: 1 },
         },
       },
+      connectionRequest: true,
+      videoEvent: true,
     },
   });
 
@@ -306,6 +318,12 @@ export async function getActivePipelineBoard(): Promise<
       location: sequence.company.location,
       activeContactName: sequence.company.contacts[0]?.name ?? null,
       vacancyTitle: sequence.company.vacancies[0]?.title ?? null,
+      qualified: sequence.company.qualified,
+      connectionRequestSent: sequence.connectionRequest != null,
+      connectionRequestAccepted:
+        sequence.connectionRequest?.acceptedAt != null,
+      videoViewed: sequence.videoEvent?.viewed ?? false,
+      responded: sequence.respondedAt != null,
     });
   }
 
