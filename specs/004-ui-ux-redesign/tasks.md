@@ -75,7 +75,7 @@ Single Next.js app, existing `src/`/`tests/` — no new top-level directories (`
 
 ### Manual verification for User Story 1
 
-- [ ] T016 [US1] Browser-verify Story 1 (Firefox devtools per this project's global no-Chrome instruction; `quickstart.md` §5.1): seed a company with a due follow-up, one qualified company with an active contact and no connection request, one `VERNETZT` company with no video, and one unqualified `RECHERCHIERT` company. Open `/today` (and confirm `/` redirects there) — all four appear in their correct section, each linking straight to `/companies/[id]`; click the inline follow-up "erledigt" button and confirm the entry disappears from `/today` without a full page reload. Then clear the seeded rows and reload — confirm a clear, positively-worded "nothing due" state instead of an empty layout.
+- [X] T016 [US1] Browser-verify Story 1 (Firefox devtools per this project's global no-Chrome instruction; `quickstart.md` §5.1): seed a company with a due follow-up, one qualified company with an active contact and no connection request, one `VERNETZT` company with no video, and one unqualified `RECHERCHIERT` company. Open `/today` (and confirm `/` redirects there) — all four appear in their correct section, each linking straight to `/companies/[id]`; click the inline follow-up "erledigt" button and confirm the entry disappears from `/today` without a full page reload. Then clear the seeded rows and reload — confirm a clear, positively-worded "nothing due" state instead of an empty layout.
 
 **Checkpoint**: `/today` is fully functional and independently testable — this is the MVP.
 
@@ -99,7 +99,7 @@ Single Next.js app, existing `src/`/`tests/` — no new top-level directories (`
 
 ### Manual verification for User Story 2
 
-- [ ] T021 [US2] Browser-verify Story 2 (`quickstart.md` §5.2): open one company at each of the following states — `RECHERCHIERT` unqualified, `RECHERCHIERT` **qualified === false (`EXCLUDED`)**, `RECHERCHIERT` qualified+no contact, `RECHERCHIERT` qualified+contact, `ANGEFRAGT`, `VERNETZT`, `VIDEO_RAUS` unviewed, `VIDEO_RAUS` viewed (`AWAIT_RESPONSE`), `IM_GESPRAECH`, `ANGEBOT` — plus one closed/reopened company (`REOPEN`) — for each, confirm exactly one section is open/highlighted matching `research.md` §3's `NextActionId` → section mapping table, and every other section is collapsed showing only its completed-state summary, not a re-opened form. Pay particular attention to `EXCLUDED` (→ `CompanySection`) and `AWAIT_RESPONSE` (→ `VideoSection`, showing the response-recording form) — the two cases the mapping table calls out as needing explicit verification against the real component rather than assumption.
+- [X] T021 [US2] Browser-verify Story 2 (`quickstart.md` §5.2): open one company at each of the following states — `RECHERCHIERT` unqualified, `RECHERCHIERT` **qualified === false (`EXCLUDED`)**, `RECHERCHIERT` qualified+no contact, `RECHERCHIERT` qualified+contact, `ANGEFRAGT`, `VERNETZT`, `VIDEO_RAUS` unviewed, `VIDEO_RAUS` viewed (`AWAIT_RESPONSE`), `IM_GESPRAECH`, `ANGEBOT` — plus one closed/reopened company (`REOPEN`) — for each, confirm exactly one section is open/highlighted matching `research.md` §3's `NextActionId` → section mapping table, and every other section is collapsed showing only its completed-state summary, not a re-opened form. Pay particular attention to `EXCLUDED` (→ `CompanySection`) and `AWAIT_RESPONSE` (→ `VideoSection`, showing the response-recording form) — the two cases the mapping table calls out as needing explicit verification against the real component rather than assumption.
 
 **Checkpoint**: Stories 1 AND 2 both independently functional.
 
@@ -123,7 +123,7 @@ Single Next.js app, existing `src/`/`tests/` — no new top-level directories (`
 
 ### Manual verification for User Story 3
 
-- [ ] T026 [US3] Browser-verify Story 3 (`quickstart.md` §5.3): from `/pipeline`, click "Annahme erfassen" on an `ANGEFRAGT` card and confirm it moves to the `VERNETZT` column without a full page navigation; click "Anfrage senden" on a qualified `RECHERCHIERT` card with a contact and confirm it moves to `ANGEFRAGT`. Confirm a `VERNETZT` card (no quick action defined for this stage) still shows only a link to its detail page.
+- [X] T026 [US3] Browser-verify Story 3 (`quickstart.md` §5.3): from `/pipeline`, click "Annahme erfassen" on an `ANGEFRAGT` card and confirm it moves to the `VERNETZT` column without a full page navigation; click "Anfrage senden" on a qualified `RECHERCHIERT` card with a contact and confirm it moves to `ANGEFRAGT`. Confirm a `VERNETZT` card (no quick action defined for this stage) still shows only a link to its detail page.
 
 **Checkpoint**: Stories 1, 2, AND 3 all independently functional. Data/logic layer changes for this feature are complete and regression-tested.
 
@@ -148,7 +148,7 @@ Single Next.js app, existing `src/`/`tests/` — no new top-level directories (`
 
 ### Manual verification for User Story 4
 
-- [ ] T033 [US4] Browser-verify Story 4 (`quickstart.md` §5.4): open every page listed in T028, including with an emptied test database, and confirm consistent header/spacing/typography and matching stage colors across the pipeline board, company detail page, and (once T035 lands) the dashboard funnel; confirm every empty list shows a proper `<EmptyState>`, never a bare "0"; temporarily throw in a Server Component to confirm `error.tsx` catches it with a working "erneut versuchen" button. **Narrow-viewport pass** (FR-013, `research.md` §5, Firefox devtools responsive mode per this project's no-Chrome instruction): at both ~768px and ~375px width, open `/today`, `/pipeline`, and a company detail page and confirm the T032 nav-bar fix works (links reachable by horizontal scroll, header height constant, nothing clipped) and every grid/section still stacks to a single usable column with no horizontal page scroll. (`/dashboard`'s narrow-viewport check happens in T036 once its charts exist.)
+- [X] T033 [US4] Browser-verify Story 4 (`quickstart.md` §5.4): open every page listed in T028, including with an emptied test database, and confirm consistent header/spacing/typography and matching stage colors across the pipeline board, company detail page, and (once T035 lands) the dashboard funnel; confirm every empty list shows a proper `<EmptyState>`, never a bare "0"; temporarily throw in a Server Component to confirm `error.tsx` catches it with a working "erneut versuchen" button. **Narrow-viewport pass** (FR-013, `research.md` §5, Firefox devtools responsive mode per this project's no-Chrome instruction): at both ~768px and ~375px width, open `/today`, `/pipeline`, and a company detail page and confirm the T032 nav-bar fix works (links reachable by horizontal scroll, header height constant, nothing clipped) and every grid/section still stacks to a single usable column with no horizontal page scroll. (`/dashboard`'s narrow-viewport check happens in T036 once its charts exist.)
 
 **Checkpoint**: Stories 1–4 all independently functional, one consistent visual system app-wide.
 
@@ -176,7 +176,7 @@ Single Next.js app, existing `src/`/`tests/` — no new top-level directories (`
 
 ### Manual verification for User Story 5
 
-- [ ] T036 [US5] Browser-verify Story 5 (`quickstart.md` §5.5): with test data spanning multiple pipeline stages, open `/dashboard` and confirm the funnel renders as five labeled, colored bars (not a number list) and the four ratios render as visually comparable aligned meters; confirm both remain legible in light and dark OS theme if the app responds to `prefers-color-scheme` (else default theme only). **Narrow-viewport pass** (FR-013, `research.md` §5, Firefox devtools responsive mode): at ~768px and ~375px width, confirm the funnel bars and ratio meters scale down with the viewport (T034's `viewBox`/`width="100%"` requirement) with no horizontal page scroll and no clipped labels — completing the `/today`/`/pipeline`/company-detail pass already done in T033.
+- [X] T036 [US5] Browser-verify Story 5 (`quickstart.md` §5.5): with test data spanning multiple pipeline stages, open `/dashboard` and confirm the funnel renders as five labeled, colored bars (not a number list) and the four ratios render as visually comparable aligned meters; confirm both remain legible in light and dark OS theme if the app responds to `prefers-color-scheme` (else default theme only). **Narrow-viewport pass** (FR-013, `research.md` §5, Firefox devtools responsive mode): at ~768px and ~375px width, confirm the funnel bars and ratio meters scale down with the viewport (T034's `viewBox`/`width="100%"` requirement) with no horizontal page scroll and no clipped labels — completing the `/today`/`/pipeline`/company-detail pass already done in T033.
 
 **Checkpoint**: All five user stories independently functional.
 
@@ -184,8 +184,8 @@ Single Next.js app, existing `src/`/`tests/` — no new top-level directories (`
 
 ## Phase 8: Polish & Cross-Cutting
 
-- [ ] T037 Run the full test suite once more after all phases: `docker compose exec app npm test` — confirm the pre-existing 98 tests plus this feature's new/extended tests (today-overview, next-action, extended pipeline-board) all pass with zero regressions.
-- [ ] T038 Walk through `quickstart.md` §5 end-to-end in one pass (all five stories, in order) as a final combined acceptance check, confirming SC-001–SC-005 read as true in practice (fast orientation on `/today`, next step visible without scrolling on company detail, fewer clicks for connection-request acceptance via pipeline quick action, a consistent/pleasant feel across pages, an understandable dashboard).
+- [X] T037 Run the full test suite once more after all phases: `docker compose exec app npm test` — confirm the pre-existing 98 tests plus this feature's new/extended tests (today-overview, next-action, extended pipeline-board) all pass with zero regressions.
+- [X] T038 Walk through `quickstart.md` §5 end-to-end in one pass (all five stories, in order) as a final combined acceptance check, confirming SC-001–SC-005 read as true in practice (fast orientation on `/today`, next step visible without scrolling on company detail, fewer clicks for connection-request acceptance via pipeline quick action, a consistent/pleasant feel across pages, an understandable dashboard).
 
 ---
 

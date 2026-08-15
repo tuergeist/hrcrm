@@ -352,39 +352,45 @@ export function ConnectionRequestSection({
       </CardHeader>
       <CardContent className="flex flex-col gap-3 text-sm">
         {!cr && activeSequence.currentStage === "RECHERCHIERT" && (
-          <form
-            action={sendConnectionRequest.bind(
-              null,
-              company.id,
-              activeSequence.id,
-            )}
-            className="flex flex-col gap-2"
-          >
-            <Label htmlFor="requestedAt">Gesendet am</Label>
-            <Input
-              id="requestedAt"
-              name="requestedAt"
-              type="date"
-              defaultValue={todayIso()}
-              required
-            />
-            <Label htmlFor="channel">Kanal</Label>
-            <Select name="channel" defaultValue="LINKEDIN">
-              <SelectTrigger id="channel" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {CHANNEL_OPTIONS.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Button type="submit" size="sm" className="self-start">
-              Vernetzungsanfrage senden
-            </Button>
-          </form>
+          highlighted ? (
+            <form
+              action={sendConnectionRequest.bind(
+                null,
+                company.id,
+                activeSequence.id,
+              )}
+              className="flex flex-col gap-2"
+            >
+              <Label htmlFor="requestedAt">Gesendet am</Label>
+              <Input
+                id="requestedAt"
+                name="requestedAt"
+                type="date"
+                defaultValue={todayIso()}
+                required
+              />
+              <Label htmlFor="channel">Kanal</Label>
+              <Select name="channel" defaultValue="LINKEDIN">
+                <SelectTrigger id="channel" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {CHANNEL_OPTIONS.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Button type="submit" size="sm" className="self-start">
+                Vernetzungsanfrage senden
+              </Button>
+            </form>
+          ) : (
+            <div className="text-muted-foreground">
+              noch keine Anfrage gesendet
+            </div>
+          )
         )}
 
         {cr && (
@@ -394,29 +400,29 @@ export function ConnectionRequestSection({
             </div>
             {cr.acceptedAt ? (
               <div>angenommen am {formatDate(cr.acceptedAt)}</div>
+            ) : activeSequence.currentStage === "ANGEFRAGT" && highlighted ? (
+              <form
+                action={acceptConnectionRequest.bind(
+                  null,
+                  company.id,
+                  activeSequence.id,
+                )}
+                className="flex flex-col gap-2"
+              >
+                <Label htmlFor="acceptedAt">Angenommen am</Label>
+                <Input
+                  id="acceptedAt"
+                  name="acceptedAt"
+                  type="date"
+                  defaultValue={todayIso()}
+                  required
+                />
+                <Button type="submit" size="sm" className="self-start">
+                  Annahme erfassen
+                </Button>
+              </form>
             ) : (
-              activeSequence.currentStage === "ANGEFRAGT" && (
-                <form
-                  action={acceptConnectionRequest.bind(
-                    null,
-                    company.id,
-                    activeSequence.id,
-                  )}
-                  className="flex flex-col gap-2"
-                >
-                  <Label htmlFor="acceptedAt">Angenommen am</Label>
-                  <Input
-                    id="acceptedAt"
-                    name="acceptedAt"
-                    type="date"
-                    defaultValue={todayIso()}
-                    required
-                  />
-                  <Button type="submit" size="sm" className="self-start">
-                    Annahme erfassen
-                  </Button>
-                </form>
-              )
+              <div className="text-muted-foreground">noch nicht angenommen</div>
             )}
           </div>
         )}
@@ -436,8 +442,14 @@ export function VideoSection({
   if (!activeSequence) return null;
 
   const video = activeSequence.videoEvent;
-  const canSendVideo = !video && activeSequence.currentStage === "VERNETZT";
-  const canRecordResponse = !activeSequence.respondedAt;
+  // Gated on `highlighted` too (not just data presence) so a form this
+  // section isn't currently prompting for doesn't render alongside a
+  // different section's highlighted form (e.g. "Antwort erfassen" showing
+  // up while the company is still at RECHERCHIERT/ANGEFRAGT, before a
+  // video was ever sent).
+  const canSendVideo =
+    !video && activeSequence.currentStage === "VERNETZT" && highlighted;
+  const canRecordResponse = !activeSequence.respondedAt && highlighted;
 
   return (
     <Card className={cn(highlightCardClass(highlighted))}>

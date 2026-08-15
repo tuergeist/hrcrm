@@ -112,9 +112,13 @@ export async function getTodayOverview(onDate: Date): Promise<TodayOverview> {
       companyName: sequence.company.name,
       location: sequence.company.location,
       activeContactName: sequence.company.contacts[0]?.name ?? null,
-      // Non-null: currentStage=VERNETZT is only reachable via
-      // recordConnectionRequestAccepted, which always sets acceptedAt first.
-      acceptedAt: sequence.connectionRequest!.acceptedAt!,
+      // currentStage=VERNETZT is only reachable via
+      // recordConnectionRequestAccepted, which always sets acceptedAt
+      // first - but fall back to startedAt defensively rather than crash
+      // the whole /today page on a row that violates that invariant (e.g.
+      // hand-edited data).
+      acceptedAt:
+        sequence.connectionRequest?.acceptedAt ?? sequence.startedAt,
     }),
   );
 

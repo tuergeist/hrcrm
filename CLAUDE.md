@@ -81,12 +81,16 @@ Manual (not encoded as a filter) qualification criteria from the spec still appl
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
 shell commands, and other important information, read the current plan:
-`specs/003-web-app-crm-kern/plan.md` (Web-App CRM-Kern: Next.js App Router UI
-— five routes + a closed-companies archive, Server Components for reads,
-Server Actions for writes, no separate API layer. Reuses the
-`specs/001-crm-datenmodell/plan.md` schema/service layer for every write it
-already governs; adds thin new `src/server/db` read/write functions per
-`contracts/server-actions.md`, plus one behavior fix to `startOutreachSequence`
-for FR-017 reopen support, research.md §6).
-Test runner: Vitest (see plan's Technical Context + research.md §5).
+`specs/004-ui-ux-redesign/plan.md` (UI/UX-Überarbeitung: redesigns the
+already-implemented `specs/003-web-app-crm-kern` routes — no new entities, no
+new business logic. New `/today` guided landing page (new `/` redirect
+target) aggregating due work via new `getTodayOverview`
+(`src/server/db/today.ts`); company detail page highlights one next step per
+pipeline stage via a new pure `getNextAction` (`src/lib/next-action.ts`);
+pipeline cards get one-click quick actions reusing existing Server Actions
+unchanged; a shared `src/lib/pipeline-stage.ts` (stage colors/labels) plus
+`PageHeader`/`EmptyState`/skeleton/error-boundary components give every page
+one consistent visual system; KPI dashboard renders hand-rolled inline-SVG
+charts (no new npm dependency — `research.md` §6, `dataviz` skill consulted).
+Test runner: Vitest (see plan's Technical Context + research.md §7).
 <!-- SPECKIT END -->

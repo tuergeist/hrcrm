@@ -26,6 +26,16 @@ Umgesetzt: `specs/003-web-app-crm-kern/` (Plan, Tasks, sechs Routen unter `src/a
 - [x] Follow-up-Reminder (Tag 4 / Tag 10)
 - [x] KPI-Dashboard (Annahmequote, View Rate, Antwortquote, Terminquote)
 
+## Spec: UI/UX-Überarbeitung
+
+Umgesetzt: `specs/004-ui-ux-redesign/` (Plan, Tasks, redesignt die bestehenden `003`-Routen — keine neuen Entities, keine neue Geschäftslogik).
+
+- [x] Geführte Startseite `/today` (fällige Follow-ups, offene Vernetzungsanfragen, fälliger Videoblock, unqualifizierte Recherche-Firmen), neues `/`-Redirect-Ziel
+- [x] Firmendetailseite hebt genau einen nächsten Schritt pro Pipeline-Stufe hervor, Rest eingeklappt
+- [x] Pipeline-Karten mit Ein-Klick-Schnellaktionen (Anfrage senden, Annahme erfassen, Antwort erhalten)
+- [x] Einheitliches visuelles System (Stufenfarben, `PageHeader`/`EmptyState`/Skeleton/Error-Boundary) über alle Seiten
+- [x] KPI-Dashboard mit echten Visualisierungen (Trichter-Balken, Quoten-Messbalken) statt Zahlen-Kacheln
+
 ## Spec: BfA-Scraper (Worker)
 
 Umgesetzt: `specs/002-bfa-scraper/` (Plan, Tasks, Worker in `src/worker/bfa-scraper.ts` + `src/server/bfa/`). Manuell startbar: `docker compose exec app npm run scraper:bfa`. CronJob-Scheduling selbst bleibt zurückgestellt (siehe „Offen/später" — k8s-Manifeste).
