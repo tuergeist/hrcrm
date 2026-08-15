@@ -1,6 +1,12 @@
-import type { Channel, PipelineStage } from "../../generated/prisma/enums";
+import type {
+  Channel,
+  ClosureResult,
+  PipelineStage,
+} from "../../generated/prisma/enums";
+import type { ClosureModel } from "../../generated/prisma/models/Closure";
 import type { ContactModel } from "../../generated/prisma/models/Contact";
 import type { OutreachSequenceModel } from "../../generated/prisma/models/OutreachSequence";
+import { addMonths, computeDeletionDate } from "./deletion-policy";
 import { prisma } from "./client";
 
 /**
@@ -72,20 +78,76 @@ export async function advancePipelineStage(
 
 /**
  * Records that the contact responded, and advances the sequence to
- * IM_GESPRAECH via advancePipelineStage (contracts/service-layer.md).
- * Closure-reopening (FR-014, US4) is added by T042.
+ * IM_GESPRAECH via advancePipelineStage (contracts/service-layer.md). If the
+ * sequence already has a Closure, deletes it and reactivates the sequence
+ * first (FR-014's "Antwort... muss... die Löschfrist zurücksetzen können").
  */
 export async function recordResponse(
   sequenceId: string,
   respondedAt: Date,
   channel: Channel,
 ): Promise<OutreachSequenceModel> {
-  await prisma.outreachSequence.update({
-    where: { id: sequenceId },
-    data: { respondedAt, respondedVia: channel },
+  const existingClosure = await prisma.closure.findUnique({
+    where: { sequenceId },
   });
 
+  if (existingClosure) {
+    await prisma.$transaction([
+      prisma.closure.delete({ where: { sequenceId } }),
+      prisma.outreachSequence.update({
+        where: { id: sequenceId },
+        data: { isActive: true, respondedAt, respondedVia: channel },
+      }),
+    ]);
+  } else {
+    await prisma.outreachSequence.update({
+      where: { id: sequenceId },
+      data: { respondedAt, respondedVia: channel },
+    });
+  }
+
   return advancePipelineStage(sequenceId, "IM_GESPRAECH", respondedAt);
+}
+
+/**
+ * Closes a sequence with `result`, creating its Closure row and setting
+ * `isActive = false` in one transaction. For ABSAGE/KEINE_REAKTION,
+ * auto-proposes `followUpDate` (closedAt + 3 months) and `deletionDate`
+ * (deletion-policy.ts); TERMIN leaves both null (contracts/service-layer.md).
+ * Rejects a sequence that already has a Closure - call recordResponse first
+ * to reopen before closing again.
+ */
+export async function closeSequence(
+  sequenceId: string,
+  result: ClosureResult,
+  closedAt: Date = new Date(),
+): Promise<ClosureModel> {
+  const existing = await prisma.closure.findUnique({ where: { sequenceId } });
+  if (existing) {
+    throw new Error(
+      `closeSequence: sequence ${sequenceId} already has a Closure`,
+    );
+  }
+
+  const needsFollowUp = result === "ABSAGE" || result === "KEINE_REAKTION";
+
+  const [closure] = await prisma.$transaction([
+    prisma.closure.create({
+      data: {
+        sequenceId,
+        result,
+        closedAt,
+        followUpDate: needsFollowUp ? addMonths(closedAt, 3) : null,
+        deletionDate: needsFollowUp ? computeDeletionDate(closedAt) : null,
+      },
+    }),
+    prisma.outreachSequence.update({
+      where: { id: sequenceId },
+      data: { isActive: false },
+    }),
+  ]);
+
+  return closure;
 }
 
 /**
