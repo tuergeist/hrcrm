@@ -1,4 +1,5 @@
 import { PageHeader } from "@/components/page-header";
+import { FunnelChart, RatioMeters } from "@/components/dashboard-charts";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,22 +20,6 @@ function currentWeekRange(): { from: string; to: string } {
   sunday.setDate(monday.getDate() + 6);
   return { from: isoDate(monday), to: isoDate(sunday) };
 }
-
-function formatPercent(value: number): string {
-  return `${(value * 100).toFixed(0)}%`;
-}
-
-const TILES: { key: keyof Awaited<ReturnType<typeof getDashboardMetrics>>; label: string; percent?: boolean }[] = [
-  { key: "kontakte", label: "Kontakte" },
-  { key: "annahmen", label: "Annahmen" },
-  { key: "views", label: "Views" },
-  { key: "antworten", label: "Antworten" },
-  { key: "termine", label: "Termine" },
-  { key: "annahmequote", label: "Annahmequote", percent: true },
-  { key: "viewRate", label: "View Rate", percent: true },
-  { key: "antwortquoteVideo", label: "Antwortquote Video", percent: true },
-  { key: "terminquote", label: "Terminquote", percent: true },
-];
 
 export default async function DashboardPage({
   searchParams,
@@ -75,37 +60,32 @@ export default async function DashboardPage({
         </Alert>
       )}
 
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-        {TILES.map((tile) => (
-          <Card key={tile.key} size="sm">
-            <CardHeader>
-              <CardTitle className="text-sm text-muted-foreground">
-                {tile.label}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="text-2xl font-semibold">
-              {tile.percent
-                ? formatPercent(metrics[tile.key] as number)
-                : metrics[tile.key]}
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-
       <Card>
         <CardHeader>
           <CardTitle>Trichter</CardTitle>
         </CardHeader>
-        <CardContent className="flex flex-wrap items-center gap-2 text-sm">
-          <span>Kontakte ({metrics.kontakte})</span>
-          <span>→</span>
-          <span>Annahmen ({metrics.annahmen})</span>
-          <span>→</span>
-          <span>Views ({metrics.views})</span>
-          <span>→</span>
-          <span>Antworten ({metrics.antworten})</span>
-          <span>→</span>
-          <span>Termine ({metrics.termine})</span>
+        <CardContent>
+          <FunnelChart
+            kontakte={metrics.kontakte}
+            annahmen={metrics.annahmen}
+            views={metrics.views}
+            antworten={metrics.antworten}
+            termine={metrics.termine}
+          />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Quoten</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <RatioMeters
+            annahmequote={metrics.annahmequote}
+            viewRate={metrics.viewRate}
+            antwortquoteVideo={metrics.antwortquoteVideo}
+            terminquote={metrics.terminquote}
+          />
         </CardContent>
       </Card>
     </div>

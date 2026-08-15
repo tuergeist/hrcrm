@@ -166,13 +166,13 @@ Single Next.js app, existing `src/`/`tests/` — no new top-level directories (`
 
 (No new/changed `src/server/db` read — `getDashboardMetrics` is unchanged, only its presentation changes; no unit tests, verified manually per T036.)
 
-- [ ] T034 [P] [US5] Create `src/components/dashboard-charts.tsx` with two exports, hand-rolled inline SVG, server-renderable (no `"use client"`, no new npm dependency — `research.md` §6):
+- [X] T034 [P] [US5] Create `src/components/dashboard-charts.tsx` with two exports, hand-rolled inline SVG, server-renderable (no `"use client"`, no new npm dependency — `research.md` §6):
   - `FunnelChart`: five horizontal bars (Kontakte → Annahmen → Views → Antworten → Termine), width scaled to `count / kontakte`, each bar direct-labeled with its stage name and count, colored with the four matching `STAGE_COLORS` slots (Kontakte→`ANGEFRAGT`'s color, Annahmen→`VERNETZT`, Views→`VIDEO_RAUS`, Antworten→`IM_GESPRAECH`, Termine→`ANGEBOT`) plus one additional fixed hue for Kontakte — the same order every time, never re-derived per render.
   - `RatioMeters`: the four ratios (Annahmequote, View Rate, Antwortquote Video, Terminquote) as four aligned horizontal progress meters on one shared 0–100% scale, single sequential blue fill against a muted track, direct-labeled with the percentage.
   - No hover/tooltip layer (deliberate v1 deviation from the `dataviz` skill's default, documented in `research.md` §6 — every value is already direct-labeled).
   - **Narrow-viewport requirement (FR-013, `research.md` §5)**: every `<svg>` in both components uses `viewBox="0 0 <intrinsic-w> <intrinsic-h>"` with `width="100%"` (or a `w-full` class) and no fixed pixel `width` attribute, so the chart shrinks with its container at narrow viewports instead of overflowing or forcing horizontal scroll.
   Depends on T002.
-- [ ] T035 [US5] Update `src/app/dashboard/page.tsx` to render `<FunnelChart>` and `<RatioMeters>` (passing the existing `metrics` from `getDashboardMetrics`, unchanged) in place of the current tile grid and text-arrow funnel; keep the existing date-range form and `lowSampleSize` alert as-is. Depends on T034.
+- [X] T035 [US5] Update `src/app/dashboard/page.tsx` to render `<FunnelChart>` and `<RatioMeters>` (passing the existing `metrics` from `getDashboardMetrics`, unchanged) in place of the current tile grid and text-arrow funnel; keep the existing date-range form and `lowSampleSize` alert as-is. Depends on T034.
 
 ### Manual verification for User Story 5
 

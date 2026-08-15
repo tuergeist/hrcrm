@@ -24,15 +24,32 @@ export const STAGE_LABELS: Record<PipelineStage, string> = {
 };
 
 /**
- * One color per PipelineStage, the same six hues used for the dashboard
- * funnel (research.md §6) - the `dataviz` skill's validated default
- * categorical palette, slots 1-6 in fixed order (blue, orange, aqua,
- * yellow, magenta, green), applied in STAGE_ORDER order. Validated via
- * `scripts/validate_palette.js` against this project's chart surface in
- * both light and dark mode before use.
- *
- * `Record<PipelineStage, ...>` makes a missing stage a compile error, so no
- * runtime completeness test is needed.
+ * The `dataviz` skill's validated default categorical palette, slots 1-6
+ * in fixed order (blue, orange, aqua, yellow, magenta, green), applied in
+ * STAGE_ORDER order - the same six hues `STAGE_COLORS` (below, for
+ * className-based UI) and the dashboard funnel (`dashboard-charts.tsx`, for
+ * SVG `fill`, which needs plain hex rather than a Tailwind class) share.
+ * Validated via `scripts/validate_palette.js` against this project's chart
+ * surface in both light and dark mode before use. Kept in sync with
+ * `STAGE_COLORS` below by hand - the two can't be derived from each other
+ * because Tailwind v4's class scanner needs each `bg-[...]`/`text-[...]`/
+ * `border-[...]` utility to appear as a literal string in source, not
+ * assembled at runtime.
+ */
+export const STAGE_HEX: Record<PipelineStage, { light: string; dark: string }> =
+  {
+    RECHERCHIERT: { light: "#2a78d6", dark: "#3987e5" }, // blue
+    ANGEFRAGT: { light: "#eb6834", dark: "#d95926" }, // orange
+    VERNETZT: { light: "#1baf7a", dark: "#199e70" }, // aqua
+    VIDEO_RAUS: { light: "#eda100", dark: "#c98500" }, // yellow
+    IM_GESPRAECH: { light: "#e87ba4", dark: "#d55181" }, // magenta
+    ANGEBOT: { light: "#008300", dark: "#008300" }, // green
+  };
+
+/**
+ * One color per PipelineStage, using the same six hex values as
+ * `STAGE_HEX` above. `Record<PipelineStage, ...>` makes a missing stage a
+ * compile error, so no runtime completeness test is needed.
  */
 export const STAGE_COLORS: Record<
   PipelineStage,
