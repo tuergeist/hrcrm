@@ -7,7 +7,44 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  acceptConnectionRequest,
+  addContact,
+  sendConnectionRequest,
+  setActiveContactAction,
+  setCompanyQualification,
+  updateContact,
+} from "@/app/companies/[id]/actions";
+
+const EXCLUSION_REASON_OPTIONS: { value: string; label: string }[] = [
+  { value: "EIGENES_RECRUITING", label: "Eigenes Recruiting" },
+  { value: "KONZERN", label: "Konzern" },
+  { value: "VERMITTLER_BEAUFTRAGT", label: "Personalvermittler beauftragt" },
+  { value: "FUENF_PLUS_VAKANZEN", label: "5+ parallele Vakanzen" },
+  { value: "SONSTIGES", label: "Sonstiges" },
+];
+
+const CHANNEL_OPTIONS: { value: string; label: string }[] = [
+  { value: "LINKEDIN", label: "LinkedIn" },
+  { value: "EMAIL", label: "E-Mail" },
+];
+
+function todayIso(): string {
+  return new Date().toISOString().slice(0, 10);
+}
 
 const STAGE_LABELS: Record<PipelineStage, string> = {
   RECHERCHIERT: "Recherchiert",
@@ -59,6 +96,53 @@ export function CompanySection({ company }: { company: CompanyDetail }) {
         {company.exclusionReasonNote && (
           <div className="text-muted-foreground">{company.exclusionReasonNote}</div>
         )}
+
+        <Separator className="my-2" />
+
+        <form
+          action={setCompanyQualification.bind(null, company.id)}
+          className="flex flex-col gap-2"
+        >
+          <Label htmlFor="qualified">Qualifikation setzen</Label>
+          <Select
+            name="qualified"
+            defaultValue={
+              company.qualified === false ? "false" : "true"
+            }
+          >
+            <SelectTrigger id="qualified" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="true">qualifiziert</SelectItem>
+              <SelectItem value="false">ausgeschlossen</SelectItem>
+            </SelectContent>
+          </Select>
+          <Label htmlFor="exclusionReason">Ausschlussgrund</Label>
+          <Select
+            name="exclusionReason"
+            defaultValue={company.exclusionReason ?? undefined}
+          >
+            <SelectTrigger id="exclusionReason" className="w-full">
+              <SelectValue placeholder="-" />
+            </SelectTrigger>
+            <SelectContent>
+              {EXCLUSION_REASON_OPTIONS.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Textarea
+            name="exclusionReasonNote"
+            placeholder="Notiz zum Ausschlussgrund"
+            defaultValue={company.exclusionReasonNote ?? ""}
+          />
+          <Button type="submit" size="sm" className="self-start">
+            Speichern
+          </Button>
+        </form>
       </CardContent>
     </Card>
   );
@@ -94,6 +178,52 @@ export function VacancySection({ company }: { company: CompanyDetail }) {
   );
 }
 
+function ContactEditForm({
+  companyId,
+  contact,
+}: {
+  companyId: string;
+  contact: CompanyDetail["contacts"][number];
+}) {
+  return (
+    <form
+      action={updateContact.bind(null, companyId, contact.id)}
+      className="mt-2 flex flex-col gap-2"
+    >
+      <Label htmlFor={`name-${contact.id}`}>Name</Label>
+      <Input id={`name-${contact.id}`} name="name" defaultValue={contact.name} required />
+      <Label htmlFor={`position-${contact.id}`}>Position</Label>
+      <Input
+        id={`position-${contact.id}`}
+        name="position"
+        defaultValue={contact.position}
+        required
+      />
+      <Label htmlFor={`linkedinUrl-${contact.id}`}>LinkedIn</Label>
+      <Input
+        id={`linkedinUrl-${contact.id}`}
+        name="linkedinUrl"
+        defaultValue={contact.linkedinUrl}
+        required
+      />
+      <Label htmlFor={`email-${contact.id}`}>E-Mail</Label>
+      <Input id={`email-${contact.id}`} name="email" defaultValue={contact.email ?? ""} />
+      <Label htmlFor={`phone-${contact.id}`}>Telefon</Label>
+      <Input id={`phone-${contact.id}`} name="phone" defaultValue={contact.phone ?? ""} />
+      <Label className="flex items-center gap-2">
+        <Checkbox
+          name="isManagingDirector"
+          defaultChecked={contact.isManagingDirector}
+        />
+        Geschäftsführer/in
+      </Label>
+      <Button type="submit" size="sm" className="self-start">
+        Speichern
+      </Button>
+    </form>
+  );
+}
+
 export function ContactSection({ company }: { company: CompanyDetail }) {
   return (
     <Card>
@@ -122,8 +252,142 @@ export function ContactSection({ company }: { company: CompanyDetail }) {
             </a>
             {c.email && <div>{c.email}</div>}
             {c.phone && <div>{c.phone}</div>}
+
+            <div className="mt-1 flex items-center gap-2">
+              {!c.isActive && (
+                <form action={setActiveContactAction.bind(null, company.id, c.id)}>
+                  <Button type="submit" size="sm" variant="outline">
+                    Als aktiv setzen
+                  </Button>
+                </form>
+              )}
+              <details>
+                <summary className="cursor-pointer text-muted-foreground">
+                  Bearbeiten
+                </summary>
+                <ContactEditForm companyId={company.id} contact={c} />
+              </details>
+            </div>
           </div>
         ))}
+
+        <details>
+          <summary className="cursor-pointer font-medium">
+            Kontakt hinzufügen
+          </summary>
+          <form
+            action={addContact.bind(null, company.id)}
+            className="mt-2 flex flex-col gap-2"
+          >
+            <Label htmlFor="new-name">Name</Label>
+            <Input id="new-name" name="name" required />
+            <Label htmlFor="new-position">Position</Label>
+            <Input id="new-position" name="position" required />
+            <Label htmlFor="new-linkedinUrl">LinkedIn</Label>
+            <Input id="new-linkedinUrl" name="linkedinUrl" required />
+            <Label htmlFor="new-email">E-Mail</Label>
+            <Input id="new-email" name="email" />
+            <Label htmlFor="new-phone">Telefon</Label>
+            <Input id="new-phone" name="phone" />
+            <Label className="flex items-center gap-2">
+              <Checkbox name="isManagingDirector" />
+              Geschäftsführer/in
+            </Label>
+            <Button type="submit" size="sm" className="self-start">
+              Hinzufügen
+            </Button>
+          </form>
+        </details>
+      </CardContent>
+    </Card>
+  );
+}
+
+export function ConnectionRequestSection({
+  company,
+}: {
+  company: CompanyDetail;
+}) {
+  const { activeSequence } = company;
+  if (!activeSequence) return null;
+
+  const cr = activeSequence.connectionRequest;
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Vernetzungsanfrage</CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3 text-sm">
+        {!cr && activeSequence.currentStage === "RECHERCHIERT" && (
+          <form
+            action={sendConnectionRequest.bind(
+              null,
+              company.id,
+              activeSequence.id,
+            )}
+            className="flex flex-col gap-2"
+          >
+            <Label htmlFor="requestedAt">Gesendet am</Label>
+            <Input
+              id="requestedAt"
+              name="requestedAt"
+              type="date"
+              defaultValue={todayIso()}
+              required
+            />
+            <Label htmlFor="channel">Kanal</Label>
+            <Select name="channel" defaultValue="LINKEDIN">
+              <SelectTrigger id="channel" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {CHANNEL_OPTIONS.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Button type="submit" size="sm" className="self-start">
+              Vernetzungsanfrage senden
+            </Button>
+          </form>
+        )}
+
+        {cr && (
+          <div className="flex flex-col gap-1">
+            <div>
+              gesendet am {formatDate(cr.requestedAt)} ({cr.channel})
+            </div>
+            {cr.acceptedAt ? (
+              <div>angenommen am {formatDate(cr.acceptedAt)}</div>
+            ) : (
+              activeSequence.currentStage === "ANGEFRAGT" && (
+                <form
+                  action={acceptConnectionRequest.bind(
+                    null,
+                    company.id,
+                    activeSequence.id,
+                  )}
+                  className="flex flex-col gap-2"
+                >
+                  <Label htmlFor="acceptedAt">Angenommen am</Label>
+                  <Input
+                    id="acceptedAt"
+                    name="acceptedAt"
+                    type="date"
+                    defaultValue={todayIso()}
+                    required
+                  />
+                  <Button type="submit" size="sm" className="self-start">
+                    Annahme erfassen
+                  </Button>
+                </form>
+              )
+            )}
+          </div>
+        )}
       </CardContent>
     </Card>
   );
@@ -184,6 +448,7 @@ export function CompanyDetailSections({ company }: { company: CompanyDetail }) {
       <CompanySection company={company} />
       <VacancySection company={company} />
       <ContactSection company={company} />
+      <ConnectionRequestSection company={company} />
       <StageHistorySection company={company} />
     </div>
   );

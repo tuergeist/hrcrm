@@ -1,0 +1,152 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { Channel, ExclusionReason } from "@/generated/prisma/enums";
+import { setQualification } from "@/server/db/company";
+import {
+  createContact,
+  updateContact as updateContactRow,
+} from "@/server/db/contact";
+import { setActiveContact } from "@/server/db/outreach-sequence";
+import {
+  recordConnectionRequestAccepted,
+  recordConnectionRequestSent,
+} from "@/server/db/connection-request";
+
+function optional(value: FormDataEntryValue | null): string | undefined {
+  const str = typeof value === "string" ? value.trim() : "";
+  return str.length > 0 ? str : undefined;
+}
+
+const qualificationSchema = z.object({
+  qualified: z.enum(["true", "false"]),
+  exclusionReason: z.enum(ExclusionReason).optional(),
+  exclusionReasonNote: z.string().optional(),
+});
+
+/** FR-005: sets or clears a company's qualification decision. */
+export async function setCompanyQualification(
+  companyId: string,
+  formData: FormData,
+): Promise<void> {
+  const parsed = qualificationSchema.parse({
+    qualified: formData.get("qualified"),
+    exclusionReason: optional(formData.get("exclusionReason")),
+    exclusionReasonNote: optional(formData.get("exclusionReasonNote")),
+  });
+
+  await setQualification(
+    companyId,
+    parsed.qualified === "true",
+    parsed.exclusionReason,
+    parsed.exclusionReasonNote,
+  );
+
+  revalidatePath(`/companies/${companyId}`);
+  revalidatePath("/pipeline");
+}
+
+const contactFieldsSchema = z.object({
+  name: z.string().min(1),
+  position: z.string().min(1),
+  linkedinUrl: z.string().min(1),
+  email: z.string().optional(),
+  phone: z.string().optional(),
+  isManagingDirector: z.enum(["on"]).optional(),
+});
+
+function parseContactFields(formData: FormData) {
+  const parsed = contactFieldsSchema.parse({
+    name: formData.get("name"),
+    position: formData.get("position"),
+    linkedinUrl: formData.get("linkedinUrl"),
+    email: optional(formData.get("email")),
+    phone: optional(formData.get("phone")),
+    isManagingDirector: optional(formData.get("isManagingDirector")),
+  });
+
+  return {
+    name: parsed.name,
+    position: parsed.position,
+    linkedinUrl: parsed.linkedinUrl,
+    email: parsed.email,
+    phone: parsed.phone,
+    isManagingDirector: parsed.isManagingDirector === "on",
+  };
+}
+
+/** FR-004: adds a contact to a company. */
+export async function addContact(
+  companyId: string,
+  formData: FormData,
+): Promise<void> {
+  await createContact(companyId, parseContactFields(formData));
+  revalidatePath(`/companies/${companyId}`);
+}
+
+/** FR-004: edits an existing contact's captured fields. */
+export async function updateContact(
+  companyId: string,
+  contactId: string,
+  formData: FormData,
+): Promise<void> {
+  await updateContactRow(contactId, parseContactFields(formData));
+  revalidatePath(`/companies/${companyId}`);
+}
+
+/** FR-004: sets the one active contact for a company. */
+export async function setActiveContactAction(
+  companyId: string,
+  contactId: string,
+): Promise<void> {
+  await setActiveContact(companyId, contactId);
+  revalidatePath(`/companies/${companyId}`);
+  revalidatePath("/pipeline");
+}
+
+const connectionRequestSchema = z.object({
+  requestedAt: z.coerce.date(),
+  channel: z.enum(Channel),
+});
+
+/** FR-006: records that a Vernetzungsanfrage was sent. */
+export async function sendConnectionRequest(
+  companyId: string,
+  sequenceId: string,
+  formData: FormData,
+): Promise<void> {
+  const parsed = connectionRequestSchema.parse({
+    requestedAt: formData.get("requestedAt"),
+    channel: formData.get("channel"),
+  });
+
+  await recordConnectionRequestSent(
+    sequenceId,
+    parsed.requestedAt,
+    parsed.channel,
+  );
+
+  revalidatePath(`/companies/${companyId}`);
+  revalidatePath("/pipeline");
+}
+
+const acceptConnectionRequestSchema = z.object({
+  acceptedAt: z.coerce.date(),
+});
+
+/** FR-006: records that a sent Vernetzungsanfrage was accepted. */
+export async function acceptConnectionRequest(
+  companyId: string,
+  sequenceId: string,
+  formData: FormData,
+): Promise<void> {
+  const parsed = acceptConnectionRequestSchema.parse({
+    acceptedAt: formData.get("acceptedAt"),
+  });
+
+  await recordConnectionRequestAccepted(sequenceId, parsed.acceptedAt);
+
+  revalidatePath(`/companies/${companyId}`);
+  revalidatePath("/pipeline");
+}
