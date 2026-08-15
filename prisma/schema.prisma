@@ -107,6 +107,7 @@ model OutreachSequence {
   connectionRequest      ConnectionRequest?
   videoEvent             VideoEvent?
   followUps              FollowUp[]
+  closure                Closure?
 
   @@unique([companyId, sequenceNumber])
 }
@@ -149,4 +150,20 @@ model FollowUp {
   channel         Channel
 
   @@unique([sequenceId, followUpNumber])
+}
+
+enum ClosureResult {
+  TERMIN
+  ABSAGE
+  KEINE_REAKTION
+}
+
+model Closure {
+  id           String           @id @default(cuid())
+  sequenceId   String           @unique
+  sequence     OutreachSequence @relation(fields: [sequenceId], references: [id])
+  result       ClosureResult
+  closedAt     DateTime
+  followUpDate DateTime?
+  deletionDate DateTime?
 }
