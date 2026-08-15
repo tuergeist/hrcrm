@@ -42,6 +42,7 @@ model Company {
 
   vacancies              Vacancy[]
   contacts               Contact[]
+  sequences              OutreachSequence[]
 }
 
 model Vacancy {
@@ -67,4 +68,85 @@ model Contact {
   isManagingDirector  Boolean  @default(false)
   isActive            Boolean  @default(false)
   createdAt           DateTime @default(now())
+}
+
+enum PipelineStage {
+  RECHERCHIERT
+  ANGEFRAGT
+  VERNETZT
+  VIDEO_RAUS
+  IM_GESPRAECH
+  ANGEBOT
+}
+
+enum Channel {
+  LINKEDIN
+  EMAIL
+}
+
+enum FollowUpNumber {
+  FU1
+  FU2
+}
+
+model OutreachSequence {
+  id                     String    @id @default(cuid())
+  companyId              String
+  company                Company   @relation(fields: [companyId], references: [id])
+  sequenceNumber         Int
+  currentStage           PipelineStage
+  isActive               Boolean   @default(true)
+  respondedAt            DateTime?
+  respondedVia           Channel?
+  appointmentScheduledAt DateTime?
+  startedAt              DateTime
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+
+  stageChanges           PipelineStageChange[]
+  connectionRequest      ConnectionRequest?
+  videoEvent             VideoEvent?
+  followUps              FollowUp[]
+
+  @@unique([companyId, sequenceNumber])
+}
+
+model PipelineStageChange {
+  id         String           @id @default(cuid())
+  sequenceId String
+  sequence   OutreachSequence @relation(fields: [sequenceId], references: [id])
+  stage      PipelineStage
+  changedAt  DateTime
+}
+
+model ConnectionRequest {
+  id          String           @id @default(cuid())
+  sequenceId  String           @unique
+  sequence    OutreachSequence @relation(fields: [sequenceId], references: [id])
+  requestedAt DateTime
+  acceptedAt  DateTime?
+  channel     Channel          @default(LINKEDIN)
+}
+
+model VideoEvent {
+  id                  String           @id @default(cuid())
+  sequenceId          String           @unique
+  sequence            OutreachSequence @relation(fields: [sequenceId], references: [id])
+  hook                String
+  loomUrl             String
+  sentAt              DateTime
+  channel             Channel
+  viewed              Boolean          @default(false)
+  viewDurationSeconds Int?
+}
+
+model FollowUp {
+  id              String           @id @default(cuid())
+  sequenceId      String
+  sequence        OutreachSequence @relation(fields: [sequenceId], references: [id])
+  followUpNumber  FollowUpNumber
+  sentAt          DateTime
+  channel         Channel
+
+  @@unique([sequenceId, followUpNumber])
 }
