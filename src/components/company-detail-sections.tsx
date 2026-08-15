@@ -1,5 +1,7 @@
 import type { CompanyDetail } from "@/server/db/company";
 import { STAGE_LABELS } from "@/lib/pipeline-stage";
+import type { NextActionId } from "@/lib/next-action";
+import { cn } from "@/lib/utils";
 import {
   Card,
   CardContent,
@@ -62,9 +64,24 @@ function formatDate(date: Date | string | null | undefined): string {
   return new Date(date).toLocaleDateString("de-DE");
 }
 
-export function CompanySection({ company }: { company: CompanyDetail }) {
+/**
+ * Accent border/ring for the one section matching `getNextAction`'s result
+ * (research.md §3, FR-004/FR-005) - every other section renders in its
+ * default, non-highlighted state.
+ */
+function highlightCardClass(highlighted: boolean): string {
+  return highlighted ? "border-primary ring-2 ring-primary/30" : "";
+}
+
+export function CompanySection({
+  company,
+  highlighted = false,
+}: {
+  company: CompanyDetail;
+  highlighted?: boolean;
+}) {
   return (
-    <Card>
+    <Card className={cn(highlightCardClass(highlighted))}>
       <CardHeader>
         <CardTitle>Firma</CardTitle>
       </CardHeader>
@@ -101,50 +118,55 @@ export function CompanySection({ company }: { company: CompanyDetail }) {
 
         <Separator className="my-2" />
 
-        <form
-          action={setCompanyQualification.bind(null, company.id)}
-          className="flex flex-col gap-2"
-        >
-          <Label htmlFor="qualified">Qualifikation setzen</Label>
-          <Select
-            name="qualified"
-            defaultValue={
-              company.qualified === false ? "false" : "true"
-            }
+        <details open={highlighted}>
+          <summary className="cursor-pointer font-medium">
+            Qualifikation bearbeiten
+          </summary>
+          <form
+            action={setCompanyQualification.bind(null, company.id)}
+            className="mt-2 flex flex-col gap-2"
           >
-            <SelectTrigger id="qualified" className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="true">qualifiziert</SelectItem>
-              <SelectItem value="false">ausgeschlossen</SelectItem>
-            </SelectContent>
-          </Select>
-          <Label htmlFor="exclusionReason">Ausschlussgrund</Label>
-          <Select
-            name="exclusionReason"
-            defaultValue={company.exclusionReason ?? undefined}
-          >
-            <SelectTrigger id="exclusionReason" className="w-full">
-              <SelectValue placeholder="-" />
-            </SelectTrigger>
-            <SelectContent>
-              {EXCLUSION_REASON_OPTIONS.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Textarea
-            name="exclusionReasonNote"
-            placeholder="Notiz zum Ausschlussgrund"
-            defaultValue={company.exclusionReasonNote ?? ""}
-          />
-          <Button type="submit" size="sm" className="self-start">
-            Speichern
-          </Button>
-        </form>
+            <Label htmlFor="qualified">Qualifikation setzen</Label>
+            <Select
+              name="qualified"
+              defaultValue={
+                company.qualified === false ? "false" : "true"
+              }
+            >
+              <SelectTrigger id="qualified" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="true">qualifiziert</SelectItem>
+                <SelectItem value="false">ausgeschlossen</SelectItem>
+              </SelectContent>
+            </Select>
+            <Label htmlFor="exclusionReason">Ausschlussgrund</Label>
+            <Select
+              name="exclusionReason"
+              defaultValue={company.exclusionReason ?? undefined}
+            >
+              <SelectTrigger id="exclusionReason" className="w-full">
+                <SelectValue placeholder="-" />
+              </SelectTrigger>
+              <SelectContent>
+                {EXCLUSION_REASON_OPTIONS.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Textarea
+              name="exclusionReasonNote"
+              placeholder="Notiz zum Ausschlussgrund"
+              defaultValue={company.exclusionReasonNote ?? ""}
+            />
+            <Button type="submit" size="sm" className="self-start">
+              Speichern
+            </Button>
+          </form>
+        </details>
       </CardContent>
     </Card>
   );
@@ -226,9 +248,15 @@ function ContactEditForm({
   );
 }
 
-export function ContactSection({ company }: { company: CompanyDetail }) {
+export function ContactSection({
+  company,
+  highlighted = false,
+}: {
+  company: CompanyDetail;
+  highlighted?: boolean;
+}) {
   return (
-    <Card>
+    <Card className={cn(highlightCardClass(highlighted))}>
       <CardHeader>
         <CardTitle>Kontakte</CardTitle>
       </CardHeader>
@@ -273,7 +301,7 @@ export function ContactSection({ company }: { company: CompanyDetail }) {
           </div>
         ))}
 
-        <details>
+        <details open={highlighted}>
           <summary className="cursor-pointer font-medium">
             Kontakt hinzufügen
           </summary>
@@ -307,8 +335,10 @@ export function ContactSection({ company }: { company: CompanyDetail }) {
 
 export function ConnectionRequestSection({
   company,
+  highlighted = false,
 }: {
   company: CompanyDetail;
+  highlighted?: boolean;
 }) {
   const { activeSequence } = company;
   if (!activeSequence) return null;
@@ -316,7 +346,7 @@ export function ConnectionRequestSection({
   const cr = activeSequence.connectionRequest;
 
   return (
-    <Card>
+    <Card className={cn(highlightCardClass(highlighted))}>
       <CardHeader>
         <CardTitle>Vernetzungsanfrage</CardTitle>
       </CardHeader>
@@ -395,7 +425,13 @@ export function ConnectionRequestSection({
   );
 }
 
-export function VideoSection({ company }: { company: CompanyDetail }) {
+export function VideoSection({
+  company,
+  highlighted = false,
+}: {
+  company: CompanyDetail;
+  highlighted?: boolean;
+}) {
   const { activeSequence } = company;
   if (!activeSequence) return null;
 
@@ -404,7 +440,7 @@ export function VideoSection({ company }: { company: CompanyDetail }) {
   const canRecordResponse = !activeSequence.respondedAt;
 
   return (
-    <Card>
+    <Card className={cn(highlightCardClass(highlighted))}>
       <CardHeader>
         <CardTitle>Video</CardTitle>
       </CardHeader>
@@ -535,12 +571,18 @@ export function VideoSection({ company }: { company: CompanyDetail }) {
   );
 }
 
-export function ClosureSection({ company }: { company: CompanyDetail }) {
+export function ClosureSection({
+  company,
+  highlighted = false,
+}: {
+  company: CompanyDetail;
+  highlighted?: boolean;
+}) {
   const { activeSequence } = company;
 
   if (!activeSequence) {
     return (
-      <Card>
+      <Card className={cn(highlightCardClass(highlighted))}>
         <CardHeader>
           <CardTitle>Abschluss</CardTitle>
         </CardHeader>
@@ -557,53 +599,58 @@ export function ClosureSection({ company }: { company: CompanyDetail }) {
   }
 
   return (
-    <Card>
+    <Card className={cn(highlightCardClass(highlighted))}>
       <CardHeader>
         <CardTitle>Abschluss</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-3 text-sm">
-        <form
-          action={closeCompanySequence.bind(
-            null,
-            company.id,
-            activeSequence.id,
-          )}
-          className="flex flex-col gap-2"
-        >
-          <Label htmlFor="result">Ergebnis</Label>
-          <Select name="result" defaultValue="KEINE_REAKTION">
-            <SelectTrigger id="result" className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {CLOSURE_RESULT_OPTIONS.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Label htmlFor="closedAt">Datum</Label>
-          <Input
-            id="closedAt"
-            name="closedAt"
-            type="date"
-            defaultValue={todayIso()}
-            required
-          />
-          <Label htmlFor="appointmentScheduledAt">
-            Termin am (nur bei Ergebnis &quot;Termin vereinbart&quot;)
-          </Label>
-          <Input
-            id="appointmentScheduledAt"
-            name="appointmentScheduledAt"
-            type="date"
-            defaultValue={todayIso()}
-          />
-          <Button type="submit" size="sm" className="self-start">
-            Abschließen
-          </Button>
-        </form>
+        <details open={highlighted}>
+          <summary className="cursor-pointer font-medium">
+            Abschluss erfassen
+          </summary>
+          <form
+            action={closeCompanySequence.bind(
+              null,
+              company.id,
+              activeSequence.id,
+            )}
+            className="mt-2 flex flex-col gap-2"
+          >
+            <Label htmlFor="result">Ergebnis</Label>
+            <Select name="result" defaultValue="KEINE_REAKTION">
+              <SelectTrigger id="result" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {CLOSURE_RESULT_OPTIONS.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Label htmlFor="closedAt">Datum</Label>
+            <Input
+              id="closedAt"
+              name="closedAt"
+              type="date"
+              defaultValue={todayIso()}
+              required
+            />
+            <Label htmlFor="appointmentScheduledAt">
+              Termin am (nur bei Ergebnis &quot;Termin vereinbart&quot;)
+            </Label>
+            <Input
+              id="appointmentScheduledAt"
+              name="appointmentScheduledAt"
+              type="date"
+              defaultValue={todayIso()}
+            />
+            <Button type="submit" size="sm" className="self-start">
+              Abschließen
+            </Button>
+          </form>
+        </details>
       </CardContent>
     </Card>
   );
@@ -658,15 +705,69 @@ export function StageHistorySection({ company }: { company: CompanyDetail }) {
   );
 }
 
-export function CompanyDetailSections({ company }: { company: CompanyDetail }) {
+/**
+ * `NextActionId` -> highlighted section (research.md §3's mapping table,
+ * verified against this file's actual sections). `VacancySection`/
+ * `StageHistorySection` are never a highlight target - they carry no
+ * actionable form - so they're intentionally absent here.
+ */
+function isCompanyHighlighted(nextAction: NextActionId): boolean {
+  return nextAction === "QUALIFY" || nextAction === "EXCLUDED";
+}
+
+function isContactHighlighted(nextAction: NextActionId): boolean {
+  return nextAction === "SET_CONTACT";
+}
+
+function isConnectionRequestHighlighted(nextAction: NextActionId): boolean {
+  return (
+    nextAction === "SEND_CONNECTION_REQUEST" ||
+    nextAction === "ACCEPT_CONNECTION_REQUEST"
+  );
+}
+
+function isVideoHighlighted(nextAction: NextActionId): boolean {
+  return (
+    nextAction === "SEND_VIDEO" ||
+    nextAction === "RECORD_VIDEO_VIEW" ||
+    nextAction === "AWAIT_RESPONSE"
+  );
+}
+
+function isClosureHighlighted(nextAction: NextActionId): boolean {
+  return nextAction === "RECORD_CLOSURE" || nextAction === "REOPEN";
+}
+
+export function CompanyDetailSections({
+  company,
+  nextAction,
+}: {
+  company: CompanyDetail;
+  nextAction: NextActionId;
+}) {
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-      <CompanySection company={company} />
+      <CompanySection
+        company={company}
+        highlighted={isCompanyHighlighted(nextAction)}
+      />
       <VacancySection company={company} />
-      <ContactSection company={company} />
-      <ConnectionRequestSection company={company} />
-      <VideoSection company={company} />
-      <ClosureSection company={company} />
+      <ContactSection
+        company={company}
+        highlighted={isContactHighlighted(nextAction)}
+      />
+      <ConnectionRequestSection
+        company={company}
+        highlighted={isConnectionRequestHighlighted(nextAction)}
+      />
+      <VideoSection
+        company={company}
+        highlighted={isVideoHighlighted(nextAction)}
+      />
+      <ClosureSection
+        company={company}
+        highlighted={isClosureHighlighted(nextAction)}
+      />
       <StageHistorySection company={company} />
     </div>
   );
