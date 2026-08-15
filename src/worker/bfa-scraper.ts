@@ -1,12 +1,13 @@
-import { createBfaClient, type BfaClient } from "../server/bfa/client";
+import { createBfaClient, type BfaClient, type JobSummary } from "../server/bfa/client";
 import { loadBfaConfig, type BfaConfig } from "../server/bfa/config";
-import { checkAge } from "../server/bfa/qualify";
+import { checkAge, employerKey, groupPostingsByEmployer } from "../server/bfa/qualify";
 import {
   acquireRunLock,
   findOrCreateCompany,
   importVacancyIfNew,
   releaseRunLock,
 } from "../server/bfa/import";
+import { setQualification } from "../server/db/company";
 import type { ScraperRunModel } from "../generated/prisma/models/ScraperRun";
 import {
   finishScraperRun,
@@ -16,6 +17,45 @@ import {
 const PAGE_SIZE = 50;
 const VEROEFFENTLICHTSEIT = 100;
 const MAX_PAGES = 40;
+
+function sleep(ms: number): Promise<void> {
+  return ms > 0 ? new Promise((resolve) => setTimeout(resolve, ms)) : Promise.resolve();
+}
+
+/**
+ * Paginates client.searchJobs until a short page or the safety cap
+ * (research.md §4), collecting every fetched JobSummary. Used both for the
+ * employer-grouping pre-pass (T031) and, again, for the actual per-posting
+ * processing pass below - two full paginations rather than one so that (a)
+ * grouping (research.md §6) sees every posting in the run before any
+ * Company/Vacancy is written, per T031, and (b) the processing pass can
+ * still be interleaved page-by-page, so a later-page failure leaves
+ * earlier pages' writes in place (FR-010) - a single fetch-all-then-process
+ * pass could not satisfy both at once.
+ */
+async function fetchAllPostings(
+  client: BfaClient,
+  config: BfaConfig,
+  delayMs: number,
+): Promise<JobSummary[]> {
+  const all: JobSummary[] = [];
+  let page = 1;
+  while (page <= MAX_PAGES) {
+    const result = await client.searchJobs({
+      wo: config.searchRegion,
+      veroeffentlichtseit: VEROEFFENTLICHTSEIT,
+      page,
+      size: PAGE_SIZE,
+    });
+    all.push(...result.stellenangebote);
+    if (result.stellenangebote.length < PAGE_SIZE) {
+      break;
+    }
+    page++;
+    await sleep(delayMs);
+  }
+  return all;
+}
 
 /**
  * Runs the scraper once: paginate the BfA job search, fetch details per
@@ -42,7 +82,7 @@ export async function runScraperOnce(
   const warnings: string[] = [];
   let vacanciesFoundCount = 0;
   let companiesCreatedCount = 0;
-  const autoExcludedCount = 0;
+  let autoExcludedCount = 0;
   let duplicatesSkippedCount = 0;
 
   try {
@@ -59,6 +99,22 @@ export async function runScraperOnce(
       });
     }
 
+    // Pass 1: fetch every matching posting for the run and group by
+    // employer identity (research.md §6) before any Company/Vacancy is
+    // written - "5+ parallele Vakanzen" must reflect the whole run, not a
+    // partial page-by-page count (FR-003, T031).
+    const allPostings = await fetchAllPostings(client, config, config.requestDelayMs);
+    vacanciesFoundCount = allPostings.length;
+    const groups = groupPostingsByEmployer(allPostings);
+    const excludedEmployerKeys = new Set(
+      groups.filter((g) => g.autoExcluded).map((g) => g.key),
+    );
+    const autoExcludedCompanyIds = new Set<string>();
+
+    // Pass 2: re-paginate and process page-by-page, writing as each page
+    // is processed - so a later-page (or later-item) failure leaves
+    // earlier pages'/items' writes in place (FR-010, no whole-run
+    // transaction).
     {
       let page = 1;
       while (page <= MAX_PAGES) {
@@ -68,7 +124,6 @@ export async function runScraperOnce(
           page,
           size: PAGE_SIZE,
         });
-        vacanciesFoundCount += result.stellenangebote.length;
 
         for (const posting of result.stellenangebote) {
           let jobDetails;
@@ -93,6 +148,20 @@ export async function runScraperOnce(
           });
           if (wasCreated) {
             companiesCreatedCount++;
+          }
+
+          if (
+            excludedEmployerKeys.has(employerKey(posting)) &&
+            !autoExcludedCompanyIds.has(company.id)
+          ) {
+            await setQualification(
+              company.id,
+              false,
+              "FUENF_PLUS_VAKANZEN",
+              "5+ parallele Vakanzen im selben Lauf gefunden (Scraper)",
+            );
+            autoExcludedCompanyIds.add(company.id);
+            autoExcludedCount++;
           }
 
           const { wasCreated: vacancyWasCreated } = await importVacancyIfNew({
@@ -124,6 +193,7 @@ export async function runScraperOnce(
           break;
         }
         page++;
+        await sleep(config.requestDelayMs);
       }
     }
 

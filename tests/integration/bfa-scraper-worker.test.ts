@@ -142,20 +142,31 @@ describe("bfa-scraper worker", () => {
     expect(vacancies).toHaveLength(1);
   });
 
-  it("keeps rows written earlier in the run when the client throws partway through, and marks the run FAILED", async () => {
-    const PAGE_SIZE = 50;
-    const page1 = Array.from({ length: PAGE_SIZE }, (_, i) =>
-      summary({ hashId: `p1-${i}` }),
+  it("keeps rows written earlier in the run when a later item's data crashes the write, and marks the run FAILED", async () => {
+    const ITEM_COUNT = 10;
+    const POISON_INDEX = 6;
+    const postings = Array.from({ length: ITEM_COUNT }, (_, i) =>
+      summary({ hashId: `item-${i}` }),
     );
 
     const client: BfaClient = {
-      async searchJobs(params) {
-        if (params.page === 1) {
-          return { stellenangebote: page1, maxErgebnisse: PAGE_SIZE + 1 };
-        }
-        throw new Error("network error on page 2");
+      async searchJobs() {
+        return { stellenangebote: postings, maxErgebnisse: ITEM_COUNT };
       },
       async getJobDetails(id) {
+        const index = Number(id.split("-")[1]);
+        if (index === POISON_INDEX) {
+          // Not a fetch failure (Edge Case 3's tolerated case) - the fetch
+          // itself succeeds, but the returned data is invalid (missing
+          // required title), which crashes the write and is not caught
+          // per-item. This is the realistic "no whole-run transaction"
+          // scenario (FR-010/SC-004): a later, unexpected write failure
+          // must not roll back the writes already made for earlier items.
+          return details({
+            refnr: `refnr-${id}`,
+            stellenangebotsTitel: undefined as unknown as string,
+          });
+        }
         return details({ refnr: `refnr-${id}` });
       },
       async getEmployerLogo() {
@@ -168,10 +179,15 @@ describe("bfa-scraper worker", () => {
     expect(run.status).toBe("FAILED");
     expect(run.errorMessage).toBeTruthy();
 
+    // Items 0..POISON_INDEX-1 got a full Company+Vacancy pair written.
+    // The poisoned item's own Company is resolved (findOrCreateCompany
+    // succeeds) before its Vacancy write throws, so it exists without a
+    // Vacancy - still evidence that nothing already written was rolled
+    // back (FR-010/SC-004), just not a full pair for that one item.
     const companies = await prisma.company.findMany();
-    expect(companies).toHaveLength(PAGE_SIZE);
+    expect(companies).toHaveLength(POISON_INDEX + 1);
     const vacancies = await prisma.vacancy.findMany();
-    expect(vacancies).toHaveLength(PAGE_SIZE);
+    expect(vacancies).toHaveLength(POISON_INDEX);
   });
 
   it("exits as a controlled no-op when another run already holds the advisory lock", async () => {
@@ -205,5 +221,67 @@ describe("bfa-scraper worker", () => {
       await lockHolder.query("SELECT pg_advisory_unlock($1)", [RUN_LOCK_KEY]);
       await lockHolder.end();
     }
+  });
+
+  it("auto-excludes an employer with 5+ postings as a real worker outcome, leaves a <=4 employer undecided", async () => {
+    const bigEmployerPostings = Array.from({ length: 5 }, (_, i) =>
+      summary({
+        hashId: `big-${i}`,
+        arbeitgeber: "Grossrecruiter GmbH",
+        kundennummerHash: "kh-big",
+      }),
+    );
+    const smallEmployerPostings = Array.from({ length: 3 }, (_, i) =>
+      summary({
+        hashId: `small-${i}`,
+        arbeitgeber: "Kleinbetrieb GmbH",
+        kundennummerHash: "kh-small",
+      }),
+    );
+
+    const client: BfaClient = {
+      async searchJobs() {
+        return {
+          stellenangebote: [...bigEmployerPostings, ...smallEmployerPostings],
+          maxErgebnisse: 8,
+        };
+      },
+      async getJobDetails(id) {
+        return details({
+          refnr: `refnr-${id}`,
+          arbeitgeberKundennummerHash: id.startsWith("big-")
+            ? "kh-big"
+            : "kh-small",
+        });
+      },
+      async getEmployerLogo() {
+        return null;
+      },
+    };
+
+    const run = await runScraperOnce(client, config);
+
+    expect(run.status).toBe("SUCCESS");
+    expect(run.autoExcludedCount).toBe(1);
+
+    const bigCompany = await prisma.company.findFirstOrThrow({
+      where: { name: "Grossrecruiter GmbH" },
+    });
+    expect(bigCompany.qualified).toBe(false);
+    expect(bigCompany.exclusionReason).toBe("FUENF_PLUS_VAKANZEN");
+
+    const smallCompany = await prisma.company.findFirstOrThrow({
+      where: { name: "Kleinbetrieb GmbH" },
+    });
+    expect(smallCompany.qualified).toBeNull();
+
+    const bigVacancies = await prisma.vacancy.findMany({
+      where: { companyId: bigCompany.id },
+    });
+    expect(bigVacancies).toHaveLength(5);
+    const smallVacancies = await prisma.vacancy.findMany({
+      where: { companyId: smallCompany.id },
+    });
+    expect(smallVacancies).toHaveLength(3);
   });
 });

@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { setQualification } from "../../src/server/db/company";
 import { prisma } from "../../src/server/db/client";
 import {
   findOrCreateCompany,
   importVacancyIfNew,
 } from "../../src/server/bfa/import";
+import { groupPostingsByEmployer } from "../../src/server/bfa/qualify";
 import { resetDb } from "./helpers/reset-db";
 
 describe("bfa-import", () => {
@@ -170,6 +172,51 @@ describe("bfa-import", () => {
         where: { companyId: company.id },
       });
       expect(stored).toHaveLength(2);
+    });
+  });
+
+  describe("auto-exclusion via setQualification (US3)", () => {
+    it("persists qualified=false/FUENF_PLUS_VAKANZEN via setQualification for a group of size >= 5", async () => {
+      const { company } = await findOrCreateCompany({
+        name: "Grossrecruiter GmbH",
+        location: "Frankfurt",
+        source: "BA",
+      });
+
+      const postings = Array.from({ length: 5 }, () => ({
+        kundennummerHash: "kh-big",
+        arbeitgeber: "Grossrecruiter GmbH",
+      }));
+      const [group] = groupPostingsByEmployer(postings);
+      expect(group.autoExcluded).toBe(true);
+
+      await setQualification(company.id, false, "FUENF_PLUS_VAKANZEN");
+
+      const stored = await prisma.company.findUniqueOrThrow({
+        where: { id: company.id },
+      });
+      expect(stored.qualified).toBe(false);
+      expect(stored.exclusionReason).toBe("FUENF_PLUS_VAKANZEN");
+    });
+
+    it("leaves qualification undecided for a company from a group of <= 4 postings", async () => {
+      const { company } = await findOrCreateCompany({
+        name: "Kleinbetrieb GmbH",
+        location: "Kiel",
+        source: "BA",
+      });
+
+      const postings = Array.from({ length: 4 }, () => ({
+        kundennummerHash: "kh-small",
+        arbeitgeber: "Kleinbetrieb GmbH",
+      }));
+      const [group] = groupPostingsByEmployer(postings);
+      expect(group.autoExcluded).toBe(false);
+
+      const stored = await prisma.company.findUniqueOrThrow({
+        where: { id: company.id },
+      });
+      expect(stored.qualified).toBeNull();
     });
   });
 });

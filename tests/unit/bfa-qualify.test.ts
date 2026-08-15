@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkAge } from "../../src/server/bfa/qualify";
+import { checkAge, groupPostingsByEmployer } from "../../src/server/bfa/qualify";
 
 describe("checkAge", () => {
   const today = new Date("2026-08-15T00:00:00Z");
@@ -25,5 +25,62 @@ describe("checkAge", () => {
 
   it("returns UNDETERMINED when the date is unparseable", () => {
     expect(checkAge("not-a-date", today)).toBe("UNDETERMINED");
+  });
+});
+
+describe("groupPostingsByEmployer", () => {
+  function posting(overrides: {
+    kundennummerHash?: string | null;
+    arbeitgeber: string;
+  }) {
+    return { kundennummerHash: null, ...overrides };
+  }
+
+  it("groups by kundennummerHash when present", () => {
+    const postings = [
+      posting({ kundennummerHash: "kh-1", arbeitgeber: "Firma A" }),
+      posting({ kundennummerHash: "kh-1", arbeitgeber: "Firma A GmbH" }),
+    ];
+
+    const groups = groupPostingsByEmployer(postings);
+
+    expect(groups).toHaveLength(1);
+    expect(groups[0].postings).toHaveLength(2);
+  });
+
+  it("falls back to normalized (trim + collapse whitespace + casefold) arbeitgeber name when kundennummerHash is absent", () => {
+    const postings = [
+      posting({ arbeitgeber: "  Beta   GmbH " }),
+      posting({ arbeitgeber: "beta gmbh" }),
+      posting({ arbeitgeber: "Gamma AG" }),
+    ];
+
+    const groups = groupPostingsByEmployer(postings);
+
+    expect(groups).toHaveLength(2);
+    const betaGroup = groups.find((g) => g.postings.length === 2);
+    expect(betaGroup).toBeDefined();
+  });
+
+  it("flags groups of size >= 5 as auto-excluded", () => {
+    const postings = Array.from({ length: 5 }, (_, i) =>
+      posting({ kundennummerHash: "kh-big", arbeitgeber: `Firma ${i}` }),
+    );
+
+    const groups = groupPostingsByEmployer(postings);
+
+    expect(groups).toHaveLength(1);
+    expect(groups[0].autoExcluded).toBe(true);
+  });
+
+  it("does not flag groups of size <= 4", () => {
+    const postings = Array.from({ length: 4 }, (_, i) =>
+      posting({ kundennummerHash: "kh-small", arbeitgeber: `Firma ${i}` }),
+    );
+
+    const groups = groupPostingsByEmployer(postings);
+
+    expect(groups).toHaveLength(1);
+    expect(groups[0].autoExcluded).toBe(false);
   });
 });
