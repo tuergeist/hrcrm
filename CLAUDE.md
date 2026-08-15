@@ -8,6 +8,8 @@ Next.js scaffold with shadcn/ui is set up (App Router, TypeScript, Tailwind v4).
 
 The BfA job scraper (`specs/002-bfa-scraper`) is implemented as a standalone worker script — see "BfA job scraper" below. One more Prisma model (`ScraperRun`) and a unique index on `Vacancy.listingUrl` were added for it.
 
+The Web-App CRM-Kern (`specs/003-web-app-crm-kern`) is implemented: six routes (`/pipeline`, `/companies/new`, `/companies/[id]`, `/follow-ups`, `/dashboard`, `/companies/closed`) under `src/app/`, each a Server Component reading `src/server/db/*` directly, with `"use server"` Server Action files (`actions.ts`) alongside for every mutation — see "UI layer pattern" below. No auth/login (out of scope).
+
 `Closure.deletionDate`'s retention period (`DELETION_RETENTION_MONTHS` in `src/server/db/deletion-policy.ts`) is a placeholder pending Löschkonzept sign-off (research.md §9) — update that one constant once confirmed.
 
 ## Commands
@@ -49,12 +51,16 @@ Weekly cadence: Monday research + contact finding, Tue/Wed LinkedIn connection r
 
 Custom-built, not Odoo — Odoo exists in this org only for the website and is not integrated with the CRM workflow. Single-tenant, multi-user.
 
-- **Web app**: Next.js, UI built with shadcn/ui. API routes handle CRUD for companies/contacts/pipeline stages.
+- **Web app**: Next.js (App Router), UI built with shadcn/ui. No separate REST/tRPC API layer — see "UI layer pattern" below.
 - **Database**: Postgres, accessed via Prisma ORM (`prisma/schema.prisma`). Prisma 7's generated client has no implicit datasource-URL connection at runtime — `src/server/db/client.ts` wires `@prisma/adapter-pg` (`PrismaPg`) explicitly using `DATABASE_URL`.
 - **Deployment**: containerized. k8s is the eventual target but out of scope for now — local dev runs via Docker Compose (see below).
 - **Background work** (BfA scraper, future scheduled jobs): a separate worker process, NOT inside Next.js request handlers — Next.js has no built-in scheduler/queue. The BfA scraper (`src/worker/bfa-scraper.ts`) is implemented this way already, writing directly to the same Postgres DB the web app reads; it's a one-shot `tsx` script (`npm run scraper:bfa`), not a daemon. Once k8s is back in scope, a CronJob calls that same command on a schedule — no code change needed for that. Add a queue (BullMQ + Redis) only if concurrent/retry-capable scraping is needed; a plain CronJob is the default until that's proven necessary.
 - **Spec workflow**: Spec-Kit for spec-driven development (SDD) — write the spec before implementing a feature. Installed via `specify init`; use `/speckit-specify`, `/speckit-plan`, `/speckit-tasks`, `/speckit-implement`.
 - **Testing**: TDD — write the failing test before the implementation, for every feature.
+
+## UI layer pattern (implemented, `specs/003-web-app-crm-kern`)
+
+Every route under `src/app/` is a Server Component: an `async function Page()` that calls `src/server/db/*` functions directly (no fetch, no client-side data layer). Every mutation is a colocated `"use server"` Server Action in that route's `actions.ts`, validated with `zod`, thin over one or two `src/server/db` functions, ending in `revalidatePath(...)` (and `redirect(...)` where applicable) — never a raw Prisma write for anything the service layer (`company.ts`/`outreach-sequence.ts`/`contact.ts`/etc.) already governs. Forms are plain `<form action={serverAction}>`, no `react-hook-form`; enum pickers use shadcn's `select`; a name/companyId/sequenceId beyond `FormData` is passed via `serverAction.bind(null, id, ...)`. No client-side data-fetching library (SWR/React Query), no drag-and-drop (pipeline stage changes only happen through the actions above, FR-016). TDD scope for this layer is `src/server/db/*` only — Server Actions and components are not independently unit-tested (`specs/003-web-app-crm-kern/research.md` §5).
 
 ## BfA job scraper (implemented)
 

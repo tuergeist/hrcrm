@@ -172,8 +172,8 @@ Single Next.js project: `src/app/**`, `src/server/db/**`, `src/components/**`, `
 
 ## Phase 8: Polish & Cross-Cutting Concerns
 
-- [ ] T045 [P] Run `docker compose exec app npm run lint` and `docker compose exec app npx tsc --noEmit`, fix any issues across the files touched above
-- [ ] T046 Execute `quickstart.md`'s manual walkthrough (§5) end-to-end for all five stories, confirming every acceptance scenario in `spec.md`
+- [X] T045 [P] Run `docker compose exec app npm run lint` and `docker compose exec app npx tsc --noEmit`, fix any issues across the files touched above
+- [X] T046 Execute `quickstart.md`'s manual walkthrough (§5) end-to-end for all five stories, confirming every acceptance scenario in `spec.md`
 
 ---
 

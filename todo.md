@@ -18,11 +18,13 @@ Umgesetzt: `specs/001-crm-datenmodell/` (Plan, Tasks, neun Prisma-Modelle + Serv
 
 ## Spec: Web-App (CRM-Kern)
 
-- [ ] Pipeline-Ansicht (Kanban: Recherchiert → Angefragt → Vernetzt → Video raus → Im Gespräch → Angebot)
-- [ ] Firmen-/Kontakt-Erfassung (manuell, für Recherche-Schritt)
-- [ ] Video-Tracking (Loom-Link, Versanddatum, Aufrufe, Wiedergabedauer)
-- [ ] Follow-up-Reminder (Tag 4 / Tag 10)
-- [ ] KPI-Dashboard (Annahmequote, View Rate, Antwortquote, Terminquote)
+Umgesetzt: `specs/003-web-app-crm-kern/` (Plan, Tasks, sechs Routen unter `src/app/` — Server Components + Server Actions, kein Auth/Login).
+
+- [x] Pipeline-Ansicht (Kanban: Recherchiert → Angefragt → Vernetzt → Video raus → Im Gespräch → Angebot)
+- [x] Firmen-/Kontakt-Erfassung (manuell, für Recherche-Schritt)
+- [x] Video-Tracking (Loom-Link, Versanddatum, Aufrufe, Wiedergabedauer)
+- [x] Follow-up-Reminder (Tag 4 / Tag 10)
+- [x] KPI-Dashboard (Annahmequote, View Rate, Antwortquote, Terminquote)
 
 ## Spec: BfA-Scraper (Worker)
 
