@@ -23,6 +23,7 @@ Statt am Montag manuell durch die BA-Jobbörse zu suchen, findet ein automatisch
 1. **Given** die BfA-Jobbörse enthält eine passende, noch nicht erfasste offene Vakanz, **When** ein Lauf ausgeführt wird, **Then** wird die Firma mit ihren Eckdaten und die Vakanz mit Stellentitel, Anzeigen-URL und Datum "online seit" im CRM angelegt.
 2. **Given** eine gefundene Vakanz ohne erkennbares Veröffentlichungsdatum, **When** der Lauf sie verarbeitet, **Then** wird die Firma trotzdem angelegt, aber nicht automatisch als "länger als 45 Tage online" bestätigt — das bleibt Teil der manuellen Prüfung.
 3. **Given** ein Arbeitgeber ohne hinterlegtes Logo, **When** der Lauf die Firma anlegt, **Then** wird die Firma ohne Logo angelegt, der Lauf bricht dafür nicht ab.
+4. **Given** eine gefundene Vakanz mit bekanntem Veröffentlichungsdatum, das weniger als 45 Tage zurückliegt, **When** der Lauf sie verarbeitet, **Then** wird für diese Vakanz keine Vakanz im CRM angelegt.
 
 ---
 
@@ -93,7 +94,7 @@ Findet ein Lauf eine Firma mit 5 oder mehr gleichzeitig offenen Vakanzen, markie
 - **SC-002**: Wiederholte Läufe mit überlappenden Suchergebnissen erzeugen 0 doppelte Firmen oder Vakanzen.
 - **SC-003**: Firmen mit 5 oder mehr parallelen Vakanzen sind in 100 % der Fälle automatisch als nicht qualifiziert markiert, ohne manuelles Eingreifen.
 - **SC-004**: Nach einem fehlgeschlagenen Lauf befindet sich die Datenbank in einem konsistenten Zustand, der einen Folgelauf nicht verfälscht.
-- **SC-005**: Ergebnis und Zeitpunkt des letzten Laufs sind für einen Mitarbeiter ohne Rückfrage an die Technik nachvollziehbar.
+- **SC-005**: Ergebnis und Zeitpunkt des letzten Laufs sind für einen Betreiber über die Datenbank (`ScraperRun`-Tabelle) bzw. die Lauf-Logs nachvollziehbar, ohne Rückfrage an zusätzliche Technik. Eine Ansicht, die das auch einem nicht-technischen Mitarbeiter direkt im CRM zeigt, ist nicht Teil dieser Spec — siehe das noch nicht spezifizierte "KPI-Dashboard" in `todo.md` unter "Spec: Web-App (CRM-Kern)".
 
 ## Assumptions
 

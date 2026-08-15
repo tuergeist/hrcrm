@@ -59,7 +59,7 @@
 
 ## 7. Denormalized `currentStage` alongside `PipelineStageChange` history
 
-**Decision**: `OutreachSequence.currentStage` (the `PipelineStage` enum) is stored directly on the sequence row, updated in the same transaction that inserts a new `PipelineStageChange` history row. All stage transitions go through one service function (`advancePipelineStage`) so there is a single write path.
+**Decision**: `OutreachSequence.currentStage` (the `PipelineStage` enum) is stored directly on the sequence row, updated in the same transaction that inserts a new `PipelineStageChange` history row. All stage transitions go through one service function (`advancePipelineStage`) so there is a single write path. The sequence's *first* stage (`RECHERCHIERT`) is set either by the initial nested `prisma.company.create` write (a single, non-racy call — see contracts/service-layer.md "Out of scope") or, when the company row already exists separately, by `startOutreachSequence` — a second, narrower service function added for that case (`specs/002-bfa-scraper`), not a second free-form write path to `currentStage`.
 
 **Rationale**: SC-002 requires the current pipeline status of any active company to be visible without a lookup — a Kanban-style board listing many companies would otherwise need a correlated subquery (latest `PipelineStageChange` per sequence) for every row. Denormalizing the current value is the standard tradeoff for a field that's read far more often than it changes (stage changes maybe 5x per sequence lifetime, board reads dozens of times per day). The write path is deliberately narrowed to one function specifically to keep the denormalized copy from drifting, since Postgres can't itself enforce it here without a trigger.
 

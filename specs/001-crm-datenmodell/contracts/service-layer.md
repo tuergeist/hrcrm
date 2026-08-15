@@ -10,6 +10,12 @@ Each function signature below is the unit the TDD cycle targets: a failing test 
 - Rejects (throws) when `qualified` is `false` and no `exclusionReason` is given — Prisma's schema DSL can't express this cross-column constraint as a DB CHECK, so it's enforced here (data-model.md "Company").
 - When `qualified` is `true`, clears any prior `exclusionReason`/`exclusionReasonNote` (a requalified company carries no exclusion reason).
 
+## `startOutreachSequence(companyId: string, startedAt?: Date): Promise<OutreachSequence>`
+
+- Creates the first `OutreachSequence` for `companyId` (`sequenceNumber: 1`, `currentStage: RECHERCHIERT`, `isActive: true`, `startedAt`) and inserts the matching initial `PipelineStageChange` row (`stage: RECHERCHIERT`) in the same transaction — same pattern as `advancePipelineStage`, so the initial stage is written through a sanctioned path too, not a bare `prisma.outreachSequence.create` (research.md §7: "all stage transitions go through one service function" is read to include the sequence's first stage, not only later transitions).
+- Rejects (throws) if `companyId` already has an active sequence (`isActive = true`) — matches the partial unique index `UNIQUE (companyId) WHERE isActive`; starting a second concurrent sequence for the same company is a `sequenceNumber` increment, which is out of scope of this contract (no feature currently re-opens a closed company for a second outreach round).
+- Added for `specs/002-bfa-scraper`: the scraper creates `Company` rows outside of a single nested `prisma.company.create` write (via `findOrCreateCompany`, which first needs the new row's id), so it cannot rely on the plain-nested-create path that the "Out of scope" section below still covers for a manually-researched company. Any future caller that also creates a company standalone (not nested under one `company.create` call) should use this function too, for the same reason.
+
 ## `advancePipelineStage(sequenceId: string, stage: PipelineStage, changedAt?: Date): Promise<OutreachSequence>`
 
 - Inserts a `PipelineStageChange` row and updates `OutreachSequence.currentStage` in one transaction.
@@ -42,5 +48,6 @@ Each function signature below is the unit the TDD cycle targets: a failing test 
 
 ## Out of scope for this contract
 
-- Creating `Company`, `Vacancy`, and the first `Contact`/`OutreachSequence` for a newly researched company — plain `prisma.company.create({ data: { ... } })` with nested writes is sufficient (no invariant beyond normal FK integrity), so no wrapper function is mandated for that path.
+- Creating `Company`, `Vacancy`, and the first `Contact`/`OutreachSequence` for a newly researched company as one atomic nested `prisma.company.create({ data: { ..., sequences: { create: { ... } } } })` call — still sufficient as-is (no invariant beyond normal FK integrity, and `currentStage` is only ever written once by that single call, so research.md §7's drift concern doesn't apply to it).
+- `startOutreachSequence` above exists for the narrower case where the `Company` row is already created by a separate, earlier call and the `OutreachSequence` has to be added afterward against a known `companyId` — nested create isn't available in that shape. `specs/002-bfa-scraper` is the first caller in this situation (`findOrCreateCompany` needs the new company's id before it knows whether an `OutreachSequence` still needs to be started, since an existing company may already have one).
 - Recording a `ConnectionRequest`/`VideoEvent`/`FollowUp` itself — each is a single-row create scoped to one sequence with a uniqueness constraint Postgres already enforces (`sequenceId` unique for the first two, `(sequenceId, followUpNumber)` unique for the third); no cross-table invariant requires a wrapper.
