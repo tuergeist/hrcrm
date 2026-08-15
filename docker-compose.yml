@@ -30,6 +30,7 @@ services:
       BFA_REQUEST_DELAY_MS: "200"
     ports:
       - "3000:3000"
+      - "5555:5555" # prisma studio (docker compose exec app npx prisma studio)
     volumes:
       - .:/app
       - /app/node_modules
