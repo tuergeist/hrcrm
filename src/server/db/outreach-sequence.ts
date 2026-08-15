@@ -10,6 +10,53 @@ import { addMonths, computeDeletionDate } from "./deletion-policy";
 import { prisma } from "./client";
 
 /**
+ * Opens a company's first OutreachSequence at PipelineStage.RECHERCHIERT
+ * (sequenceNumber 1), inserting the matching initial PipelineStageChange row
+ * in one transaction - same "single write path" discipline
+ * advancePipelineStage uses for later transitions
+ * (specs/001-crm-datenmodell/contracts/service-layer.md, I1). Rejects when
+ * the company already has an active sequence (the DB's partial unique index
+ * would also catch this, but a domain-specific error message here matches
+ * the other functions in this file).
+ */
+export async function startOutreachSequence(
+  companyId: string,
+): Promise<OutreachSequenceModel> {
+  const existingActive = await prisma.outreachSequence.findFirst({
+    where: { companyId, isActive: true },
+  });
+  if (existingActive) {
+    throw new Error(
+      `startOutreachSequence: company ${companyId} already has an active sequence`,
+    );
+  }
+
+  const startedAt = new Date();
+
+  return prisma.$transaction(async (tx) => {
+    const sequence = await tx.outreachSequence.create({
+      data: {
+        companyId,
+        sequenceNumber: 1,
+        currentStage: "RECHERCHIERT",
+        isActive: true,
+        startedAt,
+      },
+    });
+
+    await tx.pipelineStageChange.create({
+      data: {
+        sequenceId: sequence.id,
+        stage: "RECHERCHIERT",
+        changedAt: startedAt,
+      },
+    });
+
+    return sequence;
+  });
+}
+
+/**
  * Sets exactly one active contact per company (FR-003, research.md §10).
  * Does not touch OutreachSequence/currentStage - a contact change is
  * independent of pipeline status (contracts/service-layer.md).

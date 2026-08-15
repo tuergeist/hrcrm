@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { prisma } from "../../src/server/db/client";
+import { startOutreachSequence } from "../../src/server/db/outreach-sequence";
 import { resetDb } from "./helpers/reset-db";
 
 describe("OutreachSequence", () => {
   afterEach(async () => {
-    await resetDb("OutreachSequence", "Company");
+    await resetDb("PipelineStageChange", "OutreachSequence", "Company");
   });
 
   it("(companyId, sequenceNumber) is unique", async () => {
@@ -57,5 +58,43 @@ describe("OutreachSequence", () => {
         },
       }),
     ).rejects.toThrow();
+  });
+
+  describe("startOutreachSequence", () => {
+    it("creates an active sequence at RECHERCHIERT plus the matching initial PipelineStageChange", async () => {
+      const company = await prisma.company.create({
+        data: { name: "Gamma OHG", location: "Köln", source: "BA" },
+      });
+
+      const before = new Date();
+      const sequence = await startOutreachSequence(company.id);
+      const after = new Date();
+
+      expect(sequence.companyId).toBe(company.id);
+      expect(sequence.sequenceNumber).toBe(1);
+      expect(sequence.currentStage).toBe("RECHERCHIERT");
+      expect(sequence.isActive).toBe(true);
+      expect(sequence.startedAt.getTime()).toBeGreaterThanOrEqual(
+        before.getTime(),
+      );
+      expect(sequence.startedAt.getTime()).toBeLessThanOrEqual(
+        after.getTime(),
+      );
+
+      const changes = await prisma.pipelineStageChange.findMany({
+        where: { sequenceId: sequence.id },
+      });
+      expect(changes).toHaveLength(1);
+      expect(changes[0].stage).toBe("RECHERCHIERT");
+    });
+
+    it("rejects when the company already has an active sequence", async () => {
+      const company = await prisma.company.create({
+        data: { name: "Delta KG", location: "Leipzig", source: "BA" },
+      });
+      await startOutreachSequence(company.id);
+
+      await expect(startOutreachSequence(company.id)).rejects.toThrow();
+    });
   });
 });
