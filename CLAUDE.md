@@ -62,5 +62,8 @@ Qualification criteria from the spec to encode as filters/exclusions: 20–200 M
 
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
-shell commands, and other important information, read the current plan
+shell commands, and other important information, read the current plan:
+`specs/001-crm-datenmodell/plan.md` (Datenmodell: Prisma schema + service
+layer for Firmen/Kontakte/Vakanzen/Pipeline; no UI/API in this feature).
+Test runner: Vitest (see plan's Technical Context + research.md §1).
 <!-- SPECKIT END -->
