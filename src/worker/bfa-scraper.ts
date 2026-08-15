@@ -128,10 +128,10 @@ export async function runScraperOnce(
         for (const posting of result.stellenangebote) {
           let jobDetails;
           try {
-            jobDetails = await client.getJobDetails(posting.hashId);
+            jobDetails = await client.getJobDetails(posting.refnr);
           } catch (err) {
             warnings.push(
-              `getJobDetails failed for ${posting.hashId}: ${err instanceof Error ? err.message : String(err)}`,
+              `getJobDetails failed for ${posting.refnr}: ${err instanceof Error ? err.message : String(err)}`,
             );
             continue;
           }
@@ -173,7 +173,11 @@ export async function runScraperOnce(
                 : null,
             listingUrl: jobDetails.listingUrl,
           });
-          if (!wasCreated || !vacancyWasCreated) {
+          // A found-not-created Company whose posting still gets a new
+          // Vacancy is a legitimate FR-007 addition, not a duplicate - only
+          // count postings where the Vacancy itself was already known
+          // (FR-006, cross-run or same-run repeat of the same listing).
+          if (!vacancyWasCreated) {
             duplicatesSkippedCount++;
           }
 

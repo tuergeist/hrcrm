@@ -20,12 +20,14 @@ function daysAgo(n: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-function summary(overrides: Partial<JobSummary> & { hashId: string }): JobSummary {
+// `refnr` doubles as the fixture's identifier - getJobDetails is called
+// with client.searchJobs' returned refnr (the live API has no separate
+// hash id in the search result, see src/server/bfa/client.ts's header
+// note).
+function summary(overrides: Partial<JobSummary> & { refnr: string }): JobSummary {
   return {
-    refnr: `refnr-${overrides.hashId}`,
-    arbeitgeber: `Firma ${overrides.hashId}`,
-    kundennummerHash: `kh-${overrides.hashId}`,
-    aktuelleVeroeffentlichungsdatum: daysAgo(60),
+    arbeitgeber: `Firma ${overrides.refnr}`,
+    kundennummerHash: `kh-${overrides.refnr}`,
     arbeitsort: { ort: "Hamburg" },
     ...overrides,
   };
@@ -56,15 +58,12 @@ describe("bfa-scraper worker", () => {
     const client: BfaClient = {
       async searchJobs() {
         return {
-          stellenangebote: [summary({ hashId: "young" })],
+          stellenangebote: [summary({ refnr: "young" })],
           maxErgebnisse: 1,
         };
       },
-      async getJobDetails(id) {
-        return details({
-          refnr: `refnr-${id}`,
-          ersteVeroeffentlichungsdatum: daysAgo(10),
-        });
+      async getJobDetails(refnr) {
+        return details({ refnr, ersteVeroeffentlichungsdatum: daysAgo(10) });
       },
       async getEmployerLogo() {
         return null;
@@ -85,17 +84,17 @@ describe("bfa-scraper worker", () => {
       async searchJobs() {
         return {
           stellenangebote: [
-            summary({ hashId: "broken" }),
-            summary({ hashId: "ok" }),
+            summary({ refnr: "broken" }),
+            summary({ refnr: "ok" }),
           ],
           maxErgebnisse: 2,
         };
       },
-      async getJobDetails(id) {
-        if (id === "broken") {
+      async getJobDetails(refnr) {
+        if (refnr === "broken") {
           throw new Error("BfA API returned 500");
         }
-        return details({ refnr: `refnr-${id}` });
+        return details({ refnr });
       },
       async getEmployerLogo() {
         return null;
@@ -121,12 +120,12 @@ describe("bfa-scraper worker", () => {
     const client: BfaClient = {
       async searchJobs() {
         return {
-          stellenangebote: [summary({ hashId: "nologo" })],
+          stellenangebote: [summary({ refnr: "nologo" })],
           maxErgebnisse: 1,
         };
       },
-      async getJobDetails(id) {
-        return details({ refnr: `refnr-${id}` });
+      async getJobDetails(refnr) {
+        return details({ refnr });
       },
       async getEmployerLogo() {
         throw new Error("logo service unavailable");
@@ -146,15 +145,15 @@ describe("bfa-scraper worker", () => {
     const ITEM_COUNT = 10;
     const POISON_INDEX = 6;
     const postings = Array.from({ length: ITEM_COUNT }, (_, i) =>
-      summary({ hashId: `item-${i}` }),
+      summary({ refnr: `item-${i}` }),
     );
 
     const client: BfaClient = {
       async searchJobs() {
         return { stellenangebote: postings, maxErgebnisse: ITEM_COUNT };
       },
-      async getJobDetails(id) {
-        const index = Number(id.split("-")[1]);
+      async getJobDetails(refnr) {
+        const index = Number(refnr.split("-")[1]);
         if (index === POISON_INDEX) {
           // Not a fetch failure (Edge Case 3's tolerated case) - the fetch
           // itself succeeds, but the returned data is invalid (missing
@@ -163,11 +162,11 @@ describe("bfa-scraper worker", () => {
           // scenario (FR-010/SC-004): a later, unexpected write failure
           // must not roll back the writes already made for earlier items.
           return details({
-            refnr: `refnr-${id}`,
+            refnr,
             stellenangebotsTitel: undefined as unknown as string,
           });
         }
-        return details({ refnr: `refnr-${id}` });
+        return details({ refnr });
       },
       async getEmployerLogo() {
         return null;
@@ -226,14 +225,14 @@ describe("bfa-scraper worker", () => {
   it("auto-excludes an employer with 5+ postings as a real worker outcome, leaves a <=4 employer undecided", async () => {
     const bigEmployerPostings = Array.from({ length: 5 }, (_, i) =>
       summary({
-        hashId: `big-${i}`,
+        refnr: `big-${i}`,
         arbeitgeber: "Grossrecruiter GmbH",
         kundennummerHash: "kh-big",
       }),
     );
     const smallEmployerPostings = Array.from({ length: 3 }, (_, i) =>
       summary({
-        hashId: `small-${i}`,
+        refnr: `small-${i}`,
         arbeitgeber: "Kleinbetrieb GmbH",
         kundennummerHash: "kh-small",
       }),
@@ -246,10 +245,10 @@ describe("bfa-scraper worker", () => {
           maxErgebnisse: 8,
         };
       },
-      async getJobDetails(id) {
+      async getJobDetails(refnr) {
         return details({
-          refnr: `refnr-${id}`,
-          arbeitgeberKundennummerHash: id.startsWith("big-")
+          refnr,
+          arbeitgeberKundennummerHash: refnr.startsWith("big-")
             ? "kh-big"
             : "kh-small",
         });

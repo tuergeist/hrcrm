@@ -100,6 +100,27 @@ Note: the current `Company` model (`specs/001-crm-datenmodell/data-model.md`) ha
 
 **Consequence**: a company created this way is dedup-matched only by name on a later run (research.md §7's location-scoping doesn't apply until a human fills in the real location) — an accepted, narrow reopening of the false-positive-merge risk §7 otherwise guards against, scoped to the rare case of a missing `arbeitsort`.
 
+## 14. Live-API schema drift discovered during implementation (2026-08-15)
+
+**Finding**: §1–§2's field names above were taken from the community-documented `bundesAPI/jobsuche-api` `openapi.yaml`. A live request against `https://rest.arbeitsagentur.de/jobboerse/jobsuche-service` during implementation (T033's quickstart run-through) showed the actual current API uses different field names throughout - the documented schema is stale. Confirmed differences, now what `src/server/bfa/client.ts` actually parses:
+
+| Documented (stale) | Actual (live, 2026-08-15) | Where |
+|---|---|---|
+| `stellenangebote[]` | `ergebnisliste[]` | search response, top-level list |
+| `arbeitgeber` | `firma` | search result item |
+| `refnr` | `referenznummer` | search result item + details |
+| `hashId` (separate id for `getJobDetails`) | none - `getJobDetails` takes `base64(referenznummer)` as the path param | search result item |
+| `kundennummerHash` on the search item | present sometimes, but **never** on the search item; only sometimes on job details (`arbeitgeberKundennummerHash`) - even that is `null` for most postings observed | both |
+| `arbeitsort.ort` (flat) | `stellenlokationen[0].adresse.ort` | search result item |
+| `ersteVeroeffentlichungsdatum` (details) | `datumErsteVeroeffentlichung` | job details |
+| logo endpoint 404 for "no logo" | observed **403** for a nonexistent/inaccessible `kundennummerHash`, not 404 | `GET /ct/v1/arbeitgeberlogo/{hash}` |
+
+**Consequence**: `getEmployerLogo` is rarely reachable in practice (`arbeitgeberKundennummerHash` is usually absent from job details), so the "missing logo doesn't block import" guarantee (Acceptance #3) mostly manifests as "logo fetch never attempted" rather than "logo fetch attempted and tolerated" - still correct, just a narrower code path than originally anticipated. The 403-vs-404 mismatch doesn't need a code change: `getEmployerLogo` already treats any non-404 non-2xx as "log a warning, return null" (§11), which covers 403 too.
+
+**Employer grouping (§6) in practice**: since `kundennummerHash` is effectively never present on search results, grouping almost always falls back to the normalized-name path - the "priority: hash first" ordering is implemented but rarely exercised against the live API. This is the documented fallback behavior, not a new code path.
+
+**Verified against a real run** (region `wo=Sylt`, `maxErgebnisse=612`, entirely fetched within the 40-page/2000-result cap): first run created new companies/vacancies as expected; a second run against the same region correctly recognized every already-known company/vacancy (`companiesCreatedCount: 0`, `duplicatesSkippedCount` accounting for all previously-imported vacancies still returned by the search) - confirming FR-005/006/007 hold against the live API, not just the mocked test suite.
+
 ## 12. Testing approach for the BfA client
 
 **Decision**: no new HTTP-mocking dependency (no `msw`). The client module takes `fetch` as an injectable dependency (defaults to global `fetch`); unit tests use `vi.fn()` stubs returning fixture JSON shaped per `openapi.yaml`'s documented response fields (§2/§6). Integration tests for the import/dedup/exclusion logic (User Stories 2 and 3) inject a fake BfA client (same interface, no network) and hit the real `hrcrm_test` Postgres database, following the existing `tests/integration/helpers/reset-db.ts` truncate-per-file pattern.

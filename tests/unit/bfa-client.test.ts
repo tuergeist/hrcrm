@@ -18,16 +18,14 @@ function jsonResponse(status: number, body: unknown): Response {
 
 describe("createBfaClient", () => {
   describe("searchJobs", () => {
-    it("calls GET /pc/v6/jobs with wo/veroeffentlichtseit/page/size and the X-API-Key header, and parses stellenangebote", async () => {
+    it("calls GET /pc/v6/jobs with wo/veroeffentlichtseit/page/size and the X-API-Key header, and parses ergebnisliste (live API shape, confirmed 2026-08-15)", async () => {
       const fixture = {
-        stellenangebote: [
+        ergebnisliste: [
           {
-            hashId: "hash-1",
-            refnr: "10000-1-S",
-            arbeitgeber: "Acme GmbH",
+            referenznummer: "10000-1-S",
+            firma: "Acme GmbH",
             kundennummerHash: "kh-1",
-            aktuelleVeroeffentlichungsdatum: "2026-06-01",
-            arbeitsort: { ort: "Hamburg", plz: 20095 },
+            stellenlokationen: [{ adresse: { ort: "Hamburg", plz: "20095" } }],
           },
         ],
         maxErgebnisse: 1,
@@ -61,11 +59,12 @@ describe("createBfaClient", () => {
 
       expect(result.stellenangebote).toHaveLength(1);
       expect(result.stellenangebote[0]).toMatchObject({
-        hashId: "hash-1",
         refnr: "10000-1-S",
         arbeitgeber: "Acme GmbH",
         kundennummerHash: "kh-1",
+        arbeitsort: { ort: "Hamburg" },
       });
+      expect(result.maxErgebnisse).toBe(1);
     });
 
     it("throws on a non-2xx response", async () => {
@@ -84,12 +83,12 @@ describe("createBfaClient", () => {
   });
 
   describe("getJobDetails", () => {
-    it("calls GET /pc/v4/jobdetails/{id} and parses the fields used downstream", async () => {
+    it("calls GET /pc/v4/jobdetails/{base64(refnr)} and parses the fields used downstream (live API shape, confirmed 2026-08-15)", async () => {
       const fixture = {
         stellenangebotsTitel: "Wissenschaftlicher Mitarbeiter (m/w/d)",
-        ersteVeroeffentlichungsdatum: "2026-05-01",
+        datumErsteVeroeffentlichung: "2026-05-01",
         arbeitgeberKundennummerHash: "kh-1",
-        refnr: "10000-1-S",
+        referenznummer: "10000-1-S",
       };
       const fetchImpl = vi.fn(
         async (_input: RequestInfo | URL, _init?: RequestInit) =>
@@ -97,17 +96,18 @@ describe("createBfaClient", () => {
       );
       const client = createBfaClient(config, { fetch: fetchImpl });
 
-      const details = await client.getJobDetails("hash-1");
+      const details = await client.getJobDetails("10000-1-S");
 
       const [url] = fetchImpl.mock.calls[0];
       expect(String(url)).toBe(
-        "https://bfa.test/jobsuche-service/pc/v4/jobdetails/hash-1",
+        `https://bfa.test/jobsuche-service/pc/v4/jobdetails/${Buffer.from("10000-1-S").toString("base64")}`,
       );
       expect(details.stellenangebotsTitel).toBe(
         "Wissenschaftlicher Mitarbeiter (m/w/d)",
       );
       expect(details.ersteVeroeffentlichungsdatum).toBe("2026-05-01");
       expect(details.arbeitgeberKundennummerHash).toBe("kh-1");
+      expect(details.refnr).toBe("10000-1-S");
     });
 
     it("throws on a non-2xx response", async () => {

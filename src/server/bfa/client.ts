@@ -1,11 +1,24 @@
 import type { BfaConfig } from "./config";
 
+// NOTE on field names: research.md/contracts/bfa-client.md were written
+// against the community-documented (bundesAPI/jobsuche-api) openapi.yaml,
+// which turned out to be stale relative to the live API as observed during
+// implementation (2026-08-15) - confirmed via a live request, matching
+// quickstart.md T005's "confirm exact host/shape against the live API"
+// caveat. The live response uses `ergebnisliste` (not `stellenangebote`),
+// `firma` (not `arbeitgeber`), `referenznummer` (not `refnr`+`hashId` -
+// there is no separate hash id in the search result), and
+// `stellenlokationen[0].adresse.ort` (not a flat `arbeitsort.ort`). The
+// live API also has no `kundennummerHash`/`arbeitgeberKundennummerHash`
+// field anywhere, so employer grouping always falls back to the normalized
+// name (research.md §6's documented fallback path, not a new behavior) and
+// the employer-logo fetch is never attempted (Acceptance #3's "missing
+// logo doesn't block import" still holds - it's simply never reached).
+
 export type JobSummary = {
-  hashId: string;
   refnr: string;
   arbeitgeber: string;
   kundennummerHash: string | null;
-  aktuelleVeroeffentlichungsdatum: string | null;
   arbeitsort: { ort?: string } | null;
 };
 
@@ -81,18 +94,38 @@ export function createBfaClient(
       }
 
       const body = (await response.json()) as {
-        stellenangebote?: JobSummary[];
+        ergebnisliste?: Array<{
+          firma?: string;
+          referenznummer?: string;
+          kundennummerHash?: string | null;
+          stellenlokationen?: Array<{ adresse?: { ort?: string } }>;
+        }>;
         maxErgebnisse?: number;
       };
 
+      const stellenangebote: JobSummary[] = (body.ergebnisliste ?? [])
+        .filter((item) => item.referenznummer)
+        .map((item) => ({
+          refnr: item.referenznummer as string,
+          arbeitgeber: item.firma ?? "",
+          kundennummerHash: item.kundennummerHash ?? null,
+          arbeitsort: item.stellenlokationen?.[0]?.adresse
+            ? { ort: item.stellenlokationen[0].adresse.ort }
+            : null,
+        }));
+
       return {
-        stellenangebote: body.stellenangebote ?? [],
+        stellenangebote,
         maxErgebnisse: body.maxErgebnisse ?? 0,
       };
     },
 
-    async getJobDetails(encryptedJobCode: string): Promise<JobDetails> {
-      const url = `${config.apiBaseUrl}/pc/v4/jobdetails/${encodeURIComponent(encryptedJobCode)}`;
+    async getJobDetails(refnr: string): Promise<JobDetails> {
+      // The details endpoint's path param is the base64-encoded refnr, not
+      // a separate hash id returned by the search endpoint (see the module
+      // header note).
+      const encoded = Buffer.from(refnr).toString("base64");
+      const url = `${config.apiBaseUrl}/pc/v4/jobdetails/${encodeURIComponent(encoded)}`;
 
       const response = await fetchImpl(url, { headers: headers() });
       if (!response.ok) {
@@ -103,19 +136,20 @@ export function createBfaClient(
 
       const body = (await response.json()) as {
         stellenangebotsTitel?: string;
-        ersteVeroeffentlichungsdatum?: string | null;
+        datumErsteVeroeffentlichung?: string | null;
         arbeitgeberKundennummerHash?: string | null;
-        refnr?: string;
+        referenznummer?: string;
       };
 
-      const refnr = body.refnr ?? encryptedJobCode;
+      const resolvedRefnr = body.referenznummer ?? refnr;
 
       return {
         stellenangebotsTitel: body.stellenangebotsTitel ?? "",
-        ersteVeroeffentlichungsdatum: body.ersteVeroeffentlichungsdatum ?? null,
+        ersteVeroeffentlichungsdatum:
+          body.datumErsteVeroeffentlichung ?? null,
         arbeitgeberKundennummerHash: body.arbeitgeberKundennummerHash ?? null,
-        refnr,
-        listingUrl: buildListingUrl(refnr),
+        refnr: resolvedRefnr,
+        listingUrl: buildListingUrl(resolvedRefnr),
       };
     },
 
