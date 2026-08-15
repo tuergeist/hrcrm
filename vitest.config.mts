@@ -11,5 +11,10 @@ export default defineConfig({
     // Setup phase (T001-T004) has no test files yet; keep `npm test` green
     // until the first test lands in Phase 3.
     passWithNoTests: true,
+    // Integration tests share one physical hrcrm_test database and truncate
+    // tables in afterEach (research.md §2) - running test files in parallel
+    // would let one file's truncation race another file's writes. Run test
+    // files sequentially; still fine at this suite's size.
+    fileParallelism: false,
   },
 });

@@ -11,3 +11,34 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+enum CompanySource {
+  BA
+  KARRIERESEITE
+  SONSTIGE
+}
+
+model Company {
+  id                     String    @id @default(cuid())
+  name                   String
+  website                String?
+  location               String
+  employeeCountEstimate  Int?
+  source                 CompanySource
+  sourceNote             String?
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+
+  vacancies              Vacancy[]
+}
+
+model Vacancy {
+  id            String   @id @default(cuid())
+  companyId     String
+  company       Company  @relation(fields: [companyId], references: [id])
+  title         String
+  onlineSince   DateTime
+  listingUrl    String
+  screenshotUrl String?
+  createdAt     DateTime @default(now())
+}
