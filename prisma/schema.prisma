@@ -51,7 +51,7 @@ model Vacancy {
   company       Company  @relation(fields: [companyId], references: [id])
   title         String
   onlineSince   DateTime
-  listingUrl    String
+  listingUrl    String   @unique
   screenshotUrl String?
   createdAt     DateTime @default(now())
 }
@@ -166,4 +166,24 @@ model Closure {
   closedAt     DateTime
   followUpDate DateTime?
   deletionDate DateTime?
+}
+
+enum ScraperRunStatus {
+  RUNNING
+  SUCCESS
+  FAILED
+}
+
+model ScraperRun {
+  id                      String           @id @default(cuid())
+  startedAt               DateTime         @default(now())
+  finishedAt              DateTime?
+  searchParams            Json
+  vacanciesFoundCount     Int              @default(0)
+  companiesCreatedCount   Int              @default(0)
+  autoExcludedCount       Int              @default(0)
+  duplicatesSkippedCount  Int              @default(0)
+  warnings                Json?
+  status                  ScraperRunStatus
+  errorMessage            String?
 }
