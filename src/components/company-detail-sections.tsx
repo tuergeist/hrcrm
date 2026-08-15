@@ -23,7 +23,10 @@ import {
 import {
   acceptConnectionRequest,
   addContact,
+  recordCompanyResponse,
+  recordVideoView,
   sendConnectionRequest,
+  sendVideo,
   setActiveContactAction,
   setCompanyQualification,
   updateContact,
@@ -393,6 +396,146 @@ export function ConnectionRequestSection({
   );
 }
 
+export function VideoSection({ company }: { company: CompanyDetail }) {
+  const { activeSequence } = company;
+  if (!activeSequence) return null;
+
+  const video = activeSequence.videoEvent;
+  const canSendVideo = !video && activeSequence.currentStage === "VERNETZT";
+  const canRecordResponse = !activeSequence.respondedAt;
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Video</CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3 text-sm">
+        {canSendVideo && (
+          <form
+            action={sendVideo.bind(null, company.id, activeSequence.id)}
+            className="flex flex-col gap-2"
+          >
+            <Label htmlFor="hook">Hook</Label>
+            <Input id="hook" name="hook" required />
+            <Label htmlFor="loomUrl">Loom-Link</Label>
+            <Input id="loomUrl" name="loomUrl" type="url" required />
+            <Label htmlFor="sentAt">Gesendet am</Label>
+            <Input
+              id="sentAt"
+              name="sentAt"
+              type="date"
+              defaultValue={todayIso()}
+              required
+            />
+            <Label htmlFor="videoChannel">Kanal</Label>
+            <Select name="channel" defaultValue="LINKEDIN">
+              <SelectTrigger id="videoChannel" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {CHANNEL_OPTIONS.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Button type="submit" size="sm" className="self-start">
+              Video senden
+            </Button>
+          </form>
+        )}
+
+        {video && (
+          <div className="flex flex-col gap-1">
+            <div className="font-medium">{video.hook}</div>
+            <a
+              href={video.loomUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-primary underline-offset-4 hover:underline"
+            >
+              {video.loomUrl}
+            </a>
+            <div className="text-muted-foreground">
+              gesendet am {formatDate(video.sentAt)} ({video.channel})
+            </div>
+            {video.viewed ? (
+              <div className="text-muted-foreground">
+                aufgerufen{" "}
+                {video.viewDurationSeconds != null &&
+                  `(${video.viewDurationSeconds}s)`}
+              </div>
+            ) : (
+              <form
+                action={recordVideoView.bind(
+                  null,
+                  company.id,
+                  activeSequence.id,
+                )}
+                className="flex flex-col gap-2"
+              >
+                <Label htmlFor="viewDurationSeconds">
+                  Wiedergabedauer (Sekunden)
+                </Label>
+                <Input
+                  id="viewDurationSeconds"
+                  name="viewDurationSeconds"
+                  type="number"
+                  min={0}
+                  required
+                />
+                <Button type="submit" size="sm" className="self-start">
+                  Aufruf erfassen
+                </Button>
+              </form>
+            )}
+          </div>
+        )}
+
+        {canRecordResponse && (
+          <>
+            <Separator />
+            <form
+              action={recordCompanyResponse.bind(
+                null,
+                company.id,
+                activeSequence.id,
+              )}
+              className="flex flex-col gap-2"
+            >
+              <Label htmlFor="respondedAt">Antwort erhalten am</Label>
+              <Input
+                id="respondedAt"
+                name="respondedAt"
+                type="date"
+                defaultValue={todayIso()}
+                required
+              />
+              <Label htmlFor="responseChannel">Kanal</Label>
+              <Select name="channel" defaultValue="LINKEDIN">
+                <SelectTrigger id="responseChannel" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {CHANNEL_OPTIONS.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Button type="submit" size="sm" className="self-start">
+                Antwort erfassen
+              </Button>
+            </form>
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 export function StageHistorySection({ company }: { company: CompanyDetail }) {
   const { activeSequence, closedSequences } = company;
 
@@ -449,6 +592,7 @@ export function CompanyDetailSections({ company }: { company: CompanyDetail }) {
       <VacancySection company={company} />
       <ContactSection company={company} />
       <ConnectionRequestSection company={company} />
+      <VideoSection company={company} />
       <StageHistorySection company={company} />
     </div>
   );

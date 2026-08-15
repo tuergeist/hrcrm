@@ -8,11 +8,12 @@ import {
   createContact,
   updateContact as updateContactRow,
 } from "@/server/db/contact";
-import { setActiveContact } from "@/server/db/outreach-sequence";
+import { recordResponse, setActiveContact } from "@/server/db/outreach-sequence";
 import {
   recordConnectionRequestAccepted,
   recordConnectionRequestSent,
 } from "@/server/db/connection-request";
+import { recordVideoSent, recordVideoViewed } from "@/server/db/video-event";
 
 function optional(value: FormDataEntryValue | null): string | undefined {
   const str = typeof value === "string" ? value.trim() : "";
@@ -149,4 +150,78 @@ export async function acceptConnectionRequest(
 
   revalidatePath(`/companies/${companyId}`);
   revalidatePath("/pipeline");
+}
+
+const sendVideoSchema = z.object({
+  hook: z.string().min(1),
+  loomUrl: z.string().min(1),
+  sentAt: z.coerce.date(),
+  channel: z.enum(Channel),
+});
+
+/** FR-007: records that the Loom video was sent. */
+export async function sendVideo(
+  companyId: string,
+  sequenceId: string,
+  formData: FormData,
+): Promise<void> {
+  const parsed = sendVideoSchema.parse({
+    hook: formData.get("hook"),
+    loomUrl: formData.get("loomUrl"),
+    sentAt: formData.get("sentAt"),
+    channel: formData.get("channel"),
+  });
+
+  await recordVideoSent(
+    sequenceId,
+    parsed.hook,
+    parsed.loomUrl,
+    parsed.sentAt,
+    parsed.channel,
+  );
+
+  revalidatePath(`/companies/${companyId}`);
+  revalidatePath("/pipeline");
+}
+
+const recordVideoViewSchema = z.object({
+  viewDurationSeconds: z.coerce.number().int().min(0),
+});
+
+/** FR-008: records that the sent video was viewed. */
+export async function recordVideoView(
+  companyId: string,
+  sequenceId: string,
+  formData: FormData,
+): Promise<void> {
+  const parsed = recordVideoViewSchema.parse({
+    viewDurationSeconds: formData.get("viewDurationSeconds"),
+  });
+
+  await recordVideoViewed(sequenceId, parsed.viewDurationSeconds);
+
+  revalidatePath(`/companies/${companyId}`);
+}
+
+const recordCompanyResponseSchema = z.object({
+  respondedAt: z.coerce.date(),
+  channel: z.enum(Channel),
+});
+
+/** FR-011: records that the company responded. */
+export async function recordCompanyResponse(
+  companyId: string,
+  sequenceId: string,
+  formData: FormData,
+): Promise<void> {
+  const parsed = recordCompanyResponseSchema.parse({
+    respondedAt: formData.get("respondedAt"),
+    channel: formData.get("channel"),
+  });
+
+  await recordResponse(sequenceId, parsed.respondedAt, parsed.channel);
+
+  revalidatePath(`/companies/${companyId}`);
+  revalidatePath("/pipeline");
+  revalidatePath("/follow-ups");
 }

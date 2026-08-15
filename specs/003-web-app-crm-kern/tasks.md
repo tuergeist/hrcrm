@@ -110,13 +110,13 @@ Single Next.js project: `src/app/**`, `src/server/db/**`, `src/components/**`, `
 
 ### Tests for User Story 3 ⚠️
 
-- [ ] T025 [P] [US3] Integration test for `recordVideoSent` (creates VideoEvent + advances stage to VIDEO_RAUS) and `recordVideoViewed` (sets `viewed=true`/`viewDurationSeconds`, no stage change) in `tests/integration/record-video-event.test.ts`
+- [X] T025 [P] [US3] Integration test for `recordVideoSent` (creates VideoEvent + advances stage to VIDEO_RAUS) and `recordVideoViewed` (sets `viewed=true`/`viewDurationSeconds`, no stage change) in `tests/integration/record-video-event.test.ts`
 
 ### Implementation for User Story 3
 
-- [ ] T026 [P] [US3] Implement `recordVideoSent` and `recordVideoViewed` in new `src/server/db/video-event.ts` — depends on T025
-- [ ] T027 [US3] Extend `src/app/companies/[id]/actions.ts` with `sendVideo`, `recordVideoView`, and `recordCompanyResponse` (calls existing `recordResponse`; `revalidatePath` for `/pipeline` and `/follow-ups`) — depends on T026, T023
-- [ ] T028 [US3] Extend `src/app/companies/[id]/page.tsx`/`company-detail-sections.tsx` with the video-send form, view-recording form, and response form — depends on T024, T027
+- [X] T026 [P] [US3] Implement `recordVideoSent` and `recordVideoViewed` in new `src/server/db/video-event.ts` — depends on T025
+- [X] T027 [US3] Extend `src/app/companies/[id]/actions.ts` with `sendVideo`, `recordVideoView`, and `recordCompanyResponse` (calls existing `recordResponse`; `revalidatePath` for `/pipeline` and `/follow-ups`) — depends on T026, T023
+- [X] T028 [US3] Extend `src/app/companies/[id]/page.tsx`/`company-detail-sections.tsx` with the video-send form, view-recording form, and response form — depends on T024, T027
 
 **Checkpoint**: on a "Vernetzt" company, recording a video moves it to "Video raus"; recording a view leaves the stage unchanged; recording a response moves it to "Im Gespräch" and (once US4 exists) drops it from `/follow-ups`. US1–US2 still work unmodified.
 
