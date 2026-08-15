@@ -23,14 +23,22 @@ import {
 import {
   acceptConnectionRequest,
   addContact,
+  closeCompanySequence,
   recordCompanyResponse,
   recordVideoView,
+  reopenCompany,
   sendConnectionRequest,
   sendVideo,
   setActiveContactAction,
   setCompanyQualification,
   updateContact,
 } from "@/app/companies/[id]/actions";
+
+const CLOSURE_RESULT_OPTIONS: { value: string; label: string }[] = [
+  { value: "TERMIN", label: "Termin vereinbart" },
+  { value: "ABSAGE", label: "Absage" },
+  { value: "KEINE_REAKTION", label: "Keine Reaktion" },
+];
 
 const EXCLUSION_REASON_OPTIONS: { value: string; label: string }[] = [
   { value: "EIGENES_RECRUITING", label: "Eigenes Recruiting" },
@@ -536,6 +544,80 @@ export function VideoSection({ company }: { company: CompanyDetail }) {
   );
 }
 
+export function ClosureSection({ company }: { company: CompanyDetail }) {
+  const { activeSequence } = company;
+
+  if (!activeSequence) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Abschluss</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3 text-sm">
+          <div className="text-muted-foreground">keine aktive Sequenz</div>
+          <form action={reopenCompany.bind(null, company.id)}>
+            <Button type="submit" size="sm" variant="outline">
+              Erneut aufnehmen
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Abschluss</CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3 text-sm">
+        <form
+          action={closeCompanySequence.bind(
+            null,
+            company.id,
+            activeSequence.id,
+          )}
+          className="flex flex-col gap-2"
+        >
+          <Label htmlFor="result">Ergebnis</Label>
+          <Select name="result" defaultValue="KEINE_REAKTION">
+            <SelectTrigger id="result" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {CLOSURE_RESULT_OPTIONS.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Label htmlFor="closedAt">Datum</Label>
+          <Input
+            id="closedAt"
+            name="closedAt"
+            type="date"
+            defaultValue={todayIso()}
+            required
+          />
+          <Label htmlFor="appointmentScheduledAt">
+            Termin am (nur bei Ergebnis &quot;Termin vereinbart&quot;)
+          </Label>
+          <Input
+            id="appointmentScheduledAt"
+            name="appointmentScheduledAt"
+            type="date"
+            defaultValue={todayIso()}
+          />
+          <Button type="submit" size="sm" className="self-start">
+            Abschließen
+          </Button>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}
+
 export function StageHistorySection({ company }: { company: CompanyDetail }) {
   const { activeSequence, closedSequences } = company;
 
@@ -593,6 +675,7 @@ export function CompanyDetailSections({ company }: { company: CompanyDetail }) {
       <ContactSection company={company} />
       <ConnectionRequestSection company={company} />
       <VideoSection company={company} />
+      <ClosureSection company={company} />
       <StageHistorySection company={company} />
     </div>
   );

@@ -2,13 +2,19 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { Channel, ExclusionReason } from "@/generated/prisma/enums";
+import { Channel, ClosureResult, ExclusionReason } from "@/generated/prisma/enums";
 import { setQualification } from "@/server/db/company";
 import {
   createContact,
   updateContact as updateContactRow,
 } from "@/server/db/contact";
-import { recordResponse, setActiveContact } from "@/server/db/outreach-sequence";
+import {
+  closeSequence,
+  recordResponse,
+  scheduleAppointmentAndAdvanceToAngebot,
+  setActiveContact,
+  startOutreachSequence,
+} from "@/server/db/outreach-sequence";
 import {
   recordConnectionRequestAccepted,
   recordConnectionRequestSent,
@@ -224,4 +230,56 @@ export async function recordCompanyResponse(
   revalidatePath(`/companies/${companyId}`);
   revalidatePath("/pipeline");
   revalidatePath("/follow-ups");
+}
+
+const closeCompanySequenceSchema = z.object({
+  result: z.enum(ClosureResult),
+  closedAt: z.coerce.date(),
+  appointmentScheduledAt: z.coerce.date().optional(),
+});
+
+/**
+ * Closes a sequence with `result` (FR-012). For TERMIN, first sets
+ * appointmentScheduledAt and advances the stage to ANGEBOT, then closes;
+ * ABSAGE/KEINE_REAKTION close directly from whatever stage the sequence is
+ * in (research.md §7).
+ */
+export async function closeCompanySequence(
+  companyId: string,
+  sequenceId: string,
+  formData: FormData,
+): Promise<void> {
+  const parsed = closeCompanySequenceSchema.parse({
+    result: formData.get("result"),
+    closedAt: formData.get("closedAt"),
+    appointmentScheduledAt: optional(formData.get("appointmentScheduledAt")),
+  });
+
+  if (parsed.result === "TERMIN") {
+    if (!parsed.appointmentScheduledAt) {
+      throw new Error(
+        "closeCompanySequence: appointmentScheduledAt is required for result TERMIN",
+      );
+    }
+    await scheduleAppointmentAndAdvanceToAngebot(
+      sequenceId,
+      parsed.appointmentScheduledAt,
+    );
+  }
+
+  await closeSequence(sequenceId, parsed.result, parsed.closedAt);
+
+  revalidatePath(`/companies/${companyId}`);
+  revalidatePath("/pipeline");
+  revalidatePath("/follow-ups");
+  revalidatePath("/companies/closed");
+}
+
+/** FR-017: starts a fresh outreach sequence for a company whose prior one is closed. */
+export async function reopenCompany(companyId: string): Promise<void> {
+  await startOutreachSequence(companyId);
+
+  revalidatePath(`/companies/${companyId}`);
+  revalidatePath("/pipeline");
+  revalidatePath("/companies/closed");
 }

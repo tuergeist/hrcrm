@@ -141,11 +141,11 @@ Single Next.js project: `src/app/**`, `src/server/db/**`, `src/components/**`, `
 - [X] T034 [P] [US4] Implement `getDueFollowUps` and `recordFollowUp` in new `src/server/db/follow-up.ts` — depends on T030
 - [X] T035 [US4] Implement `scheduleAppointmentAndAdvanceToAngebot` in `src/server/db/outreach-sequence.ts` — depends on T031, sequential after T033 (same file)
 - [X] T036 [US4] Implement `listClosedSequences` in `src/server/db/outreach-sequence.ts` — depends on T032, sequential after T035 (same file)
-- [ ] T037 [US4] Create `src/app/follow-ups/actions.ts` — `recordFollowUpDone(sequenceId, followUpNumber, sentAt, channel)` calling `recordFollowUp`, `revalidatePath("/follow-ups")` — depends on T034
-- [ ] T038 [US4] Create `src/app/follow-ups/page.tsx` (`?date=`, default today) — Server Component calling `getDueFollowUps`, list with per-row "erledigt" action and a link to the company's Abschluss form — depends on T034, T037
-- [ ] T039 [US4] Extend `src/app/companies/[id]/actions.ts` with `closeCompanySequence` (TERMIN path calls `scheduleAppointmentAndAdvanceToAngebot` then existing `closeSequence`; ABSAGE/KEINE_REAKTION call `closeSequence` directly) and `reopenCompany` (calls `startOutreachSequence`); `revalidatePath` per `contracts/server-actions.md`'s table — depends on T033, T035, T036
-- [ ] T040 [US4] Extend `src/app/companies/[id]/page.tsx`/`company-detail-sections.tsx` with the Abschluss form (result selector; appointment-date field shown when result=TERMIN) — depends on T028, T039
-- [ ] T041 [US4] Create `src/app/companies/closed/page.tsx` — Server Component calling `listClosedSequences`, each row linking to `/companies/[id]` with a "erneut aufnehmen" action wired to `reopenCompany` — depends on T036, T039
+- [X] T037 [US4] Create `src/app/follow-ups/actions.ts` — `recordFollowUpDone(sequenceId, followUpNumber, sentAt, channel)` calling `recordFollowUp`, `revalidatePath("/follow-ups")` — depends on T034
+- [X] T038 [US4] Create `src/app/follow-ups/page.tsx` (`?date=`, default today) — Server Component calling `getDueFollowUps`, list with per-row "erledigt" action and a link to the company's Abschluss form — depends on T034, T037
+- [X] T039 [US4] Extend `src/app/companies/[id]/actions.ts` with `closeCompanySequence` (TERMIN path calls `scheduleAppointmentAndAdvanceToAngebot` then existing `closeSequence`; ABSAGE/KEINE_REAKTION call `closeSequence` directly) and `reopenCompany` (calls `startOutreachSequence`); `revalidatePath` per `contracts/server-actions.md`'s table — depends on T033, T035, T036
+- [X] T040 [US4] Extend `src/app/companies/[id]/page.tsx`/`company-detail-sections.tsx` with the Abschluss form (result selector; appointment-date field shown when result=TERMIN) — depends on T028, T039
+- [X] T041 [US4] Create `src/app/companies/closed/page.tsx` — Server Component calling `listClosedSequences`, each row linking to `/companies/[id]` with a "erneut aufnehmen" action wired to `reopenCompany` — depends on T036, T039
 
 **Checkpoint**: `/follow-ups` lists companies due for FU1/FU2; marking one done removes it without changing pipeline stage; closing a company with "keine Reaktion" removes it from `/pipeline` but shows it on `/companies/closed`, where "erneut aufnehmen" starts a `sequenceNumber: 2` sequence back at Recherchiert. US1–US3 still work unmodified.
 
