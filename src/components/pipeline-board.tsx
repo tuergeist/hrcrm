@@ -3,24 +3,7 @@ import type { PipelineStage } from "@/generated/prisma/enums";
 import type { PipelineBoardEntry } from "@/server/db/outreach-sequence";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-
-const STAGE_LABELS: Record<PipelineStage, string> = {
-  RECHERCHIERT: "Recherchiert",
-  ANGEFRAGT: "Angefragt",
-  VERNETZT: "Vernetzt",
-  VIDEO_RAUS: "Video raus",
-  IM_GESPRAECH: "Im Gespräch",
-  ANGEBOT: "Angebot",
-};
-
-const STAGE_ORDER: PipelineStage[] = [
-  "RECHERCHIERT",
-  "ANGEFRAGT",
-  "VERNETZT",
-  "VIDEO_RAUS",
-  "IM_GESPRAECH",
-  "ANGEBOT",
-];
+import { STAGE_LABELS, STAGE_ORDER } from "@/lib/pipeline-stage";
 
 type Props = {
   board: Record<PipelineStage, PipelineBoardEntry[]>;

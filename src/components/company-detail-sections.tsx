@@ -1,5 +1,5 @@
-import type { PipelineStage } from "@/generated/prisma/enums";
 import type { CompanyDetail } from "@/server/db/company";
+import { STAGE_LABELS } from "@/lib/pipeline-stage";
 import {
   Card,
   CardContent,
@@ -56,15 +56,6 @@ const CHANNEL_OPTIONS: { value: string; label: string }[] = [
 function todayIso(): string {
   return new Date().toISOString().slice(0, 10);
 }
-
-const STAGE_LABELS: Record<PipelineStage, string> = {
-  RECHERCHIERT: "Recherchiert",
-  ANGEFRAGT: "Angefragt",
-  VERNETZT: "Vernetzt",
-  VIDEO_RAUS: "Video raus",
-  IM_GESPRAECH: "Im Gespräch",
-  ANGEBOT: "Angebot",
-};
 
 function formatDate(date: Date | string | null | undefined): string {
   if (!date) return "-";

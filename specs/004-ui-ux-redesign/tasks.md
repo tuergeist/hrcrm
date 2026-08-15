@@ -21,7 +21,7 @@ Single Next.js app, existing `src/`/`tests/` — no new top-level directories (`
 
 ## Phase 1: Setup
 
-- [ ] T001 Add the one new shadcn/ui primitive this feature needs: `docker compose exec app npx shadcn@latest add skeleton` (start the stack first with `docker compose up -d --build` if not running) — creates `src/components/ui/skeleton.tsx`. No new npm dependency (`quickstart.md` §2).
+- [X] T001 Add the one new shadcn/ui primitive this feature needs: `docker compose exec app npx shadcn@latest add skeleton` (start the stack first with `docker compose up -d --build` if not running) — creates `src/components/ui/skeleton.tsx`. No new npm dependency (`quickstart.md` §2).
 
 ---
 
@@ -31,12 +31,12 @@ Single Next.js app, existing `src/`/`tests/` — no new top-level directories (`
 
 **⚠️ CRITICAL**: Complete this phase before starting any user-story phase.
 
-- [ ] T002 [P] Create `src/lib/pipeline-stage.ts` exporting `STAGE_ORDER: PipelineStage[]` (unchanged order: RECHERCHIERT, ANGEFRAGT, VERNETZT, VIDEO_RAUS, IM_GESPRAECH, ANGEBOT), `STAGE_LABELS: Record<PipelineStage, string>` (the same German labels currently duplicated in `src/components/pipeline-board.tsx` and `src/components/company-detail-sections.tsx`), and `STAGE_COLORS: Record<PipelineStage, { text: string; bg: string; border: string }>` using the `dataviz` skill's validated categorical palette (`research.md` §5–§6 — the same six hues `STAGE_COLORS` and the dashboard funnel share). `Record<PipelineStage, ...>` makes a missing stage a compile error, so no runtime completeness test is needed.
-- [ ] T003 [P] Create `src/components/empty-state.tsx`: `<EmptyState icon? title description action? />`, a reusable "nothing here" presentational component (`research.md` §5).
-- [ ] T004 [P] Create `src/components/page-header.tsx`: `<PageHeader title actions? />`, replacing the `<h1 className="text-xl font-semibold">...</h1>` every page currently hand-rolls (`research.md` §5).
-- [ ] T005 [P] Create `src/components/page-skeleton.tsx`, a shared loading-skeleton layout built on `src/components/ui/skeleton.tsx` (depends on T001), for reuse from every route's `loading.tsx` (`research.md` §5).
-- [ ] T006 [P] In `src/components/pipeline-board.tsx`, replace the locally-defined `STAGE_LABELS`/`STAGE_ORDER` constants with imports from `@/lib/pipeline-stage` (depends on T002). No behavior change yet — this is the mechanical de-duplication `research.md` §5 flags as a "silent-drift risk."
-- [ ] T007 [P] In `src/components/company-detail-sections.tsx`, replace the locally-defined `STAGE_LABELS` constant with an import from `@/lib/pipeline-stage` (depends on T002). No behavior change yet.
+- [X] T002 [P] Create `src/lib/pipeline-stage.ts` exporting `STAGE_ORDER: PipelineStage[]` (unchanged order: RECHERCHIERT, ANGEFRAGT, VERNETZT, VIDEO_RAUS, IM_GESPRAECH, ANGEBOT), `STAGE_LABELS: Record<PipelineStage, string>` (the same German labels currently duplicated in `src/components/pipeline-board.tsx` and `src/components/company-detail-sections.tsx`), and `STAGE_COLORS: Record<PipelineStage, { text: string; bg: string; border: string }>` using the `dataviz` skill's validated categorical palette (`research.md` §5–§6 — the same six hues `STAGE_COLORS` and the dashboard funnel share). `Record<PipelineStage, ...>` makes a missing stage a compile error, so no runtime completeness test is needed.
+- [X] T003 [P] Create `src/components/empty-state.tsx`: `<EmptyState icon? title description action? />`, a reusable "nothing here" presentational component (`research.md` §5).
+- [X] T004 [P] Create `src/components/page-header.tsx`: `<PageHeader title actions? />`, replacing the `<h1 className="text-xl font-semibold">...</h1>` every page currently hand-rolls (`research.md` §5).
+- [X] T005 [P] Create `src/components/page-skeleton.tsx`, a shared loading-skeleton layout built on `src/components/ui/skeleton.tsx` (depends on T001), for reuse from every route's `loading.tsx` (`research.md` §5).
+- [X] T006 [P] In `src/components/pipeline-board.tsx`, replace the locally-defined `STAGE_LABELS`/`STAGE_ORDER` constants with imports from `@/lib/pipeline-stage` (depends on T002). No behavior change yet — this is the mechanical de-duplication `research.md` §5 flags as a "silent-drift risk."
+- [X] T007 [P] In `src/components/company-detail-sections.tsx`, replace the locally-defined `STAGE_LABELS` constant with an import from `@/lib/pipeline-stage` (depends on T002). No behavior change yet.
 
 **Checkpoint**: Shared stage constants and presentational primitives exist and compile — user-story phases can now proceed.
 
