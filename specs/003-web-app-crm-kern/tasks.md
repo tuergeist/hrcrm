@@ -159,12 +159,12 @@ Single Next.js project: `src/app/**`, `src/server/db/**`, `src/components/**`, `
 
 ### Tests for User Story 5 ⚠️
 
-- [ ] T042 [P] [US5] Integration test for `getDashboardMetrics` (all five counts, four ratios, and the `<60 Kontakte` flag per `research.md` §8's field mapping) in `tests/integration/dashboard-metrics.test.ts`
+- [X] T042 [P] [US5] Integration test for `getDashboardMetrics` (all five counts, four ratios, and the `<60 Kontakte` flag per `research.md` §8's field mapping) in `tests/integration/dashboard-metrics.test.ts`
 
 ### Implementation for User Story 5
 
-- [ ] T043 [P] [US5] Implement `getDashboardMetrics(from, to): Promise<DashboardMetrics>` in new `src/server/db/dashboard.ts` — depends on T042
-- [ ] T044 [US5] Create `src/app/dashboard/page.tsx` (`?from=&to=`, default current week; plain `<form method="get">` range picker; KPI tiles + funnel + low-sample-size alert) — depends on T043
+- [X] T043 [P] [US5] Implement `getDashboardMetrics(from, to): Promise<DashboardMetrics>` in new `src/server/db/dashboard.ts` — depends on T042
+- [X] T044 [US5] Create `src/app/dashboard/page.tsx` (`?from=&to=`, default current week; plain `<form method="get">` range picker; KPI tiles + funnel + low-sample-size alert) — depends on T043
 
 **Checkpoint**: `/dashboard` shows correct metrics for the default week and for a manually chosen range; the <60-Kontakte hint appears when applicable. All five stories now independently functional.
 
