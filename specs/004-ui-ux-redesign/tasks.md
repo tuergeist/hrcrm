@@ -50,7 +50,7 @@ Single Next.js app, existing `src/`/`tests/` — no new top-level directories (`
 
 ### Tests for User Story 1 (TDD — write first, confirm they fail)
 
-- [ ] T008 [P] [US1] Write failing integration tests in `tests/integration/today-overview.test.ts` for `getTodayOverview(onDate: Date)` (not yet implemented — these must fail on a missing-export/type error first). Cases, following this file's existing `resetDb("FollowUp", "ConnectionRequest", "VideoEvent", "Vacancy", "Contact", "OutreachSequence", "Company")` per-test-file convention (`tests/integration/pipeline-board.test.ts` pattern):
+- [X] T008 [P] [US1] Write failing integration tests in `tests/integration/today-overview.test.ts` for `getTodayOverview(onDate: Date)` (not yet implemented — these must fail on a missing-export/type error first). Cases, following this file's existing `resetDb("FollowUp", "ConnectionRequest", "VideoEvent", "Vacancy", "Contact", "OutreachSequence", "Company")` per-test-file convention (`tests/integration/pipeline-board.test.ts` pattern):
   1. A due follow-up appears in `dueFollowUps` (reuse of `getDueFollowUps` — one thin smoke-test case, full coverage already exists in `tests/integration/follow-up.test.ts`).
   2. A `RECHERCHIERT` sequence with `company.qualified = true`, an active contact, and no `ConnectionRequest` row appears in `pendingConnectionRequests`, sorted oldest-`startedAt`-first.
   3. A `VERNETZT` sequence with no `VideoEvent` row appears in `pendingVideos`, sorted oldest-`connectionRequest.acceptedAt`-first.
@@ -60,18 +60,18 @@ Single Next.js app, existing `src/`/`tests/` — no new top-level directories (`
 
 ### Implementation for User Story 1
 
-- [ ] T009 [US1] Implement `getTodayOverview` in new file `src/server/db/today.ts` (depends on T008, must turn it green): four independent queries run in one `Promise.all` (`research.md` §2, `data-model.md`) —
+- [X] T009 [US1] Implement `getTodayOverview` in new file `src/server/db/today.ts` (depends on T008, must turn it green): four independent queries run in one `Promise.all` (`research.md` §2, `data-model.md`) —
   - `dueFollowUps`: call the existing `getDueFollowUps(onDate)` from `src/server/db/follow-up.ts` unchanged.
   - `pendingConnectionRequests`: active (`isActive: true`) sequences with `currentStage: "RECHERCHIERT"`, `company.qualified: true`, and no related `ConnectionRequest` row; map to `{ sequenceId, companyId, companyName, location, activeContactName, waitingSince: sequence.startedAt }`; order by `startedAt` ascending.
   - `pendingVideos`: active sequences with `currentStage: "VERNETZT"` and no related `VideoEvent` row; map to `{ sequenceId, companyId, companyName, location, activeContactName, acceptedAt: connectionRequest.acceptedAt }`; order by `connectionRequest.acceptedAt` ascending.
   - `unqualifiedCompanies`: active sequences with `currentStage: "RECHERCHIERT"` and `company.qualified: null`; map to `{ companyId, companyName, location, earliestVacancyOnlineSince }` (earliest `vacancy.onlineSince` for the company, or `null` if none); order ascending.
   - Exact return types per `data-model.md`'s `TodayOverview`/`PendingConnectionRequest`/`PendingVideo`/`UnqualifiedCompany`.
-- [ ] T010 [P] [US1] Create `src/components/today-overview-sections.tsx`: one presentational component per category (Fällige Follow-ups — reuses the existing inline `recordFollowUpDone`-bound form pattern from `src/app/follow-ups/page.tsx`; Vernetzungsanfragen offen; Videoblock fällig; Unqualifizierte Recherche-Firmen), each entry a direct link to `/companies/[companyId]` (FR-002), each section sorted per T009's ordering (FR-012). When all four `TodayOverview` arrays are empty, render `<EmptyState>` (from T003) with a positively-phrased message (e.g. "Nichts fällig — gute Arbeit", not a bare "0" — Story 1 Acceptance Scenario 4). Depends on T009 (types), T003.
-- [ ] T011 [US1] Create `src/app/today/page.tsx`: `async` Server Component, calls `getTodayOverview(new Date())`, renders `<PageHeader>` (T004) + the four sections from T010. Depends on T009, T010, T004.
-- [ ] T012 [US1] In `src/app/follow-ups/actions.ts`, add `revalidatePath("/today")` to `recordFollowUpDone` alongside its existing `revalidatePath("/follow-ups")` (`contracts/reads-and-actions.md` — the one changed Server Action in this feature; logic otherwise untouched) so a follow-up recorded from `/today` disappears from both lists. Depends on T011.
-- [ ] T013 [US1] Change `src/app/page.tsx`'s redirect target from `"/pipeline"` to `"/today"` (`research.md` §1). Depends on T011.
-- [ ] T014 [US1] In `src/app/layout.tsx`, add `{ href: "/today", label: "Heute" }` as the first entry of `NAV_LINKS`. Depends on T011.
-- [ ] T015 [P] [US1] Create `src/app/today/loading.tsx` rendering `<PageSkeleton>` (T005). Depends on T005, T011.
+- [X] T010 [P] [US1] Create `src/components/today-overview-sections.tsx`: one presentational component per category (Fällige Follow-ups — reuses the existing inline `recordFollowUpDone`-bound form pattern from `src/app/follow-ups/page.tsx`; Vernetzungsanfragen offen; Videoblock fällig; Unqualifizierte Recherche-Firmen), each entry a direct link to `/companies/[companyId]` (FR-002), each section sorted per T009's ordering (FR-012). When all four `TodayOverview` arrays are empty, render `<EmptyState>` (from T003) with a positively-phrased message (e.g. "Nichts fällig — gute Arbeit", not a bare "0" — Story 1 Acceptance Scenario 4). Depends on T009 (types), T003.
+- [X] T011 [US1] Create `src/app/today/page.tsx`: `async` Server Component, calls `getTodayOverview(new Date())`, renders `<PageHeader>` (T004) + the four sections from T010. Depends on T009, T010, T004.
+- [X] T012 [US1] In `src/app/follow-ups/actions.ts`, add `revalidatePath("/today")` to `recordFollowUpDone` alongside its existing `revalidatePath("/follow-ups")` (`contracts/reads-and-actions.md` — the one changed Server Action in this feature; logic otherwise untouched) so a follow-up recorded from `/today` disappears from both lists. Depends on T011.
+- [X] T013 [US1] Change `src/app/page.tsx`'s redirect target from `"/pipeline"` to `"/today"` (`research.md` §1). Depends on T011.
+- [X] T014 [US1] In `src/app/layout.tsx`, add `{ href: "/today", label: "Heute" }` as the first entry of `NAV_LINKS`. Depends on T011.
+- [X] T015 [P] [US1] Create `src/app/today/loading.tsx` rendering `<PageSkeleton>` (T005). Depends on T005, T011.
 
 ### Manual verification for User Story 1
 

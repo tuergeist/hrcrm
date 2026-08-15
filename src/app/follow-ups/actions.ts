@@ -30,4 +30,5 @@ export async function recordFollowUpDone(
   );
 
   revalidatePath("/follow-ups");
+  revalidatePath("/today");
 }

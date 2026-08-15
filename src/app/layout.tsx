@@ -19,6 +19,7 @@ export const metadata: Metadata = {
 };
 
 const NAV_LINKS = [
+  { href: "/today", label: "Heute" },
   { href: "/pipeline", label: "Pipeline" },
   { href: "/companies/new", label: "Neue Firma" },
   { href: "/follow-ups", label: "Follow-ups" },
