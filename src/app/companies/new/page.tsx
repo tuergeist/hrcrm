@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -21,7 +22,7 @@ const SOURCE_OPTIONS: { value: string; label: string }[] = [
 export default function NewCompanyPage() {
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-xl font-semibold">Neue Firma</h1>
+      <PageHeader title="Neue Firma" />
       <form action={createCompany} className="flex flex-col gap-4">
         <Card>
           <CardHeader>

@@ -1,5 +1,5 @@
 import type { CompanyDetail } from "@/server/db/company";
-import { STAGE_LABELS } from "@/lib/pipeline-stage";
+import { STAGE_COLORS, STAGE_LABELS } from "@/lib/pipeline-stage";
 import type { NextActionId } from "@/lib/next-action";
 import { cn } from "@/lib/utils";
 import {
@@ -667,13 +667,26 @@ export function StageHistorySection({ company }: { company: CompanyDetail }) {
       <CardContent className="flex flex-col gap-4 text-sm">
         {activeSequence ? (
           <div className="flex flex-col gap-1">
-            <div className="font-medium">
-              Aktuelle Sequenz #{activeSequence.sequenceNumber}: {STAGE_LABELS[activeSequence.currentStage]}
+            <div className="flex items-center gap-2 font-medium">
+              Aktuelle Sequenz #{activeSequence.sequenceNumber}:
+              <Badge
+                variant="outline"
+                className={cn(
+                  STAGE_COLORS[activeSequence.currentStage].bg,
+                  STAGE_COLORS[activeSequence.currentStage].border,
+                  STAGE_COLORS[activeSequence.currentStage].text,
+                )}
+              >
+                {STAGE_LABELS[activeSequence.currentStage]}
+              </Badge>
             </div>
             <ul className="flex flex-col gap-0.5 text-muted-foreground">
               {activeSequence.stageChanges.map((change) => (
-                <li key={change.id}>
-                  {formatDate(change.changedAt)} — {STAGE_LABELS[change.stage]}
+                <li key={change.id} className="flex items-center gap-2">
+                  {formatDate(change.changedAt)} —{" "}
+                  <span className={STAGE_COLORS[change.stage].text}>
+                    {STAGE_LABELS[change.stage]}
+                  </span>
                 </li>
               ))}
             </ul>

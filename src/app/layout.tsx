@@ -37,12 +37,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <header className="border-b bg-background">
           <nav className="mx-auto flex max-w-6xl items-center gap-6 px-6 py-3">
             <span className="font-semibold">HR CRM</span>
-            <ul className="flex gap-4 text-sm">
+            <ul className="flex min-w-0 flex-nowrap gap-4 overflow-x-auto text-sm">
               {NAV_LINKS.map((link) => (
-                <li key={link.href}>
+                <li key={link.href} className="shrink-0">
                   <Link
                     href={link.href}
-                    className="text-muted-foreground hover:text-foreground"
+                    className="whitespace-nowrap text-muted-foreground hover:text-foreground"
                   >
                     {link.label}
                   </Link>

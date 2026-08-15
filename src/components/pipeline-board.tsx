@@ -4,7 +4,9 @@ import type { PipelineBoardEntry } from "@/server/db/outreach-sequence";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { STAGE_LABELS, STAGE_ORDER } from "@/lib/pipeline-stage";
+import { EmptyState } from "@/components/empty-state";
+import { cn } from "@/lib/utils";
+import { STAGE_COLORS, STAGE_LABELS, STAGE_ORDER } from "@/lib/pipeline-stage";
 import {
   acceptConnectionRequest,
   recordCompanyResponse,
@@ -108,11 +110,24 @@ export function PipelineBoard({ board }: Props) {
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
       {STAGE_ORDER.map((stage) => (
         <div key={stage} className="flex flex-col gap-2">
-          <h2 className="flex items-center justify-between text-sm font-semibold">
+          <h2
+            className={cn(
+              "flex items-center justify-between rounded-md border px-2 py-1 text-sm font-semibold",
+              STAGE_COLORS[stage].bg,
+              STAGE_COLORS[stage].border,
+              STAGE_COLORS[stage].text,
+            )}
+          >
             {STAGE_LABELS[stage]}
             <Badge variant="secondary">{board[stage].length}</Badge>
           </h2>
           <div className="flex flex-col gap-2">
+            {board[stage].length === 0 && (
+              <EmptyState
+                title="Keine Firmen"
+                description={`Aktuell keine Firma in "${STAGE_LABELS[stage]}".`}
+              />
+            )}
             {board[stage].map((entry) => (
               <Card key={entry.sequenceId} size="sm" className="hover:ring-foreground/30">
                 <Link href={`/companies/${entry.companyId}`} className="contents">

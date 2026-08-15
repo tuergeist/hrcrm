@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/page-header";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -49,7 +50,7 @@ export default async function DashboardPage({
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-xl font-semibold">KPI-Dashboard</h1>
+      <PageHeader title="KPI-Dashboard" />
 
       <form method="get" className="flex items-end gap-2">
         <div className="flex flex-col gap-1.5">

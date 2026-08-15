@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { PageHeader } from "@/components/page-header";
+import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -28,7 +30,7 @@ export default async function FollowUpsPage({
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-xl font-semibold">Follow-ups</h1>
+      <PageHeader title="Follow-ups" />
 
       <form method="get" className="flex items-end gap-2">
         <div className="flex flex-col gap-1.5">
@@ -46,9 +48,10 @@ export default async function FollowUpsPage({
       </form>
 
       {due.length === 0 && (
-        <div className="text-sm text-muted-foreground">
-          Keine fälligen Follow-ups.
-        </div>
+        <EmptyState
+          title="Keine fälligen Follow-ups"
+          description="Für das gewählte Datum ist kein Follow-up fällig."
+        />
       )}
 
       <div className="flex flex-col gap-3">

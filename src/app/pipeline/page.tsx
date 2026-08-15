@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/page-header";
 import { PipelineBoard } from "@/components/pipeline-board";
 import { getActivePipelineBoard } from "@/server/db/outreach-sequence";
 
@@ -6,7 +7,7 @@ export default async function PipelinePage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-xl font-semibold">Pipeline</h1>
+      <PageHeader title="Pipeline" />
       <PipelineBoard board={board} />
     </div>
   );

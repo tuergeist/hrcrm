@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { PageHeader } from "@/components/page-header";
+import { EmptyState } from "@/components/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { listClosedSequences } from "@/server/db/outreach-sequence";
@@ -19,12 +21,13 @@ export default async function ClosedCompaniesPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-xl font-semibold">Archiv</h1>
+      <PageHeader title="Archiv" />
 
       {closed.length === 0 && (
-        <div className="text-sm text-muted-foreground">
-          Keine abgeschlossenen Sequenzen.
-        </div>
+        <EmptyState
+          title="Noch nichts im Archiv"
+          description="Abgeschlossene Sequenzen (Termin, Absage oder keine Reaktion) erscheinen hier."
+        />
       )}
 
       <div className="flex flex-col gap-3">
