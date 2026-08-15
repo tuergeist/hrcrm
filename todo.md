@@ -10,8 +10,11 @@ Grobstruktur der Arbeiten. Details je Punkt kommen in eigene Specs (Spec-Kit), s
 
 ## Spec: Datenmodell
 
-- [ ] Firmen, Kontakte, Vakanzen, Pipeline-Stufen, Video-Events, Follow-ups
-- [ ] Löschkonzept / DSGVO-Fristen als Datenmodell-Konzept
+Spec fertig: `specs/001-crm-datenmodell/spec.md`. Als Nächstes: `/speckit-plan`, dann `/speckit-tasks` und Umsetzung als Prisma-Schema.
+
+- [x] Firmen, Kontakte, Vakanzen, Pipeline-Stufen, Video-Events, Follow-ups
+- [x] Löschkonzept / DSGVO-Fristen als Datenmodell-Konzept
+- [ ] Plan + Umsetzung als Prisma-Schema (`prisma/schema.prisma`)
 
 ## Spec: Web-App (CRM-Kern)
 
