@@ -8,18 +8,21 @@ Next.js scaffold with shadcn/ui is set up (App Router, TypeScript, Tailwind v4).
 
 ## Commands
 
-- `npm run dev` — dev server (Turbopack)
-- `npm run build` — production build
-- `npm run lint` — ESLint
+- `docker compose up --build` — run app (hot reload) + Postgres locally
+- `docker compose exec app npx prisma migrate dev` — create/apply a migration in dev
+- `docker compose exec app npx prisma studio` — inspect DB data
+- `docker compose exec db psql -U hrcrm` — direct DB access
+- `npm run build` — production build (host, no DB needed)
+- `npm run lint` — ESLint (host)
 - `npx shadcn@latest add <component>` — add a shadcn/ui component
-- `docker compose up --build` — run app + Postgres locally in containers
-- `cp .env.example .env` — local env file (DATABASE_URL)
 
 No test runner configured yet — add one (and document the single-test command here) when the first TDD spec lands.
 
 ## Local development
 
-`docker-compose.yml` runs the app and a Postgres DB for local testing. The `db` service is not published to the host — only the `app` container reaches it, via the compose network (`db:5432`). Use `docker compose exec db psql -U hrcrm` for direct DB access if needed.
+`docker-compose.yml` is the primary local dev workflow, not `npm run dev` on the host: the `app` service builds from the Dockerfile's `dev` target (full devDependencies, source bind-mounted for hot reload) and the `db` service (Postgres) is **not published to the host** — only reachable from other containers via the compose network (`db:5432`). Run any command that needs DB access (Prisma CLI, etc.) via `docker compose exec app ...`.
+
+Migrations are never run automatically as part of the app container's startup command — that risks multiple replicas racing to migrate concurrently and removes the chance to review a schema change before it lands. Run `prisma migrate deploy` as an explicit, separate step in the deploy process instead (a k8s Job/initContainer once k8s is back in scope).
 
 ## What this is
 
@@ -38,10 +41,10 @@ Weekly cadence: Monday research + contact finding, Tue/Wed LinkedIn connection r
 Custom-built, not Odoo — Odoo exists in this org only for the website and is not integrated with the CRM workflow. Single-tenant, multi-user.
 
 - **Web app**: Next.js, UI built with shadcn/ui. API routes handle CRUD for companies/contacts/pipeline stages.
-- **Database**: Postgres.
-- **Deployment**: containerized, runs on the org's own k8s cluster.
-- **Background work** (BfA scraper, future scheduled jobs): a separate worker process, NOT inside Next.js request handlers — Next.js has no built-in scheduler/queue. Runs as a k8s CronJob, writes directly to the same Postgres DB the web app reads. Add a queue (BullMQ + Redis) only if concurrent/retry-capable scraping is needed; a plain CronJob is the default until that's proven necessary.
-- **Spec workflow**: Spec-Kit for spec-driven development (SDD) — write the spec before implementing a feature.
+- **Database**: Postgres, accessed via Prisma ORM (`prisma/schema.prisma`).
+- **Deployment**: containerized. k8s is the eventual target but out of scope for now — local dev runs via Docker Compose (see below).
+- **Background work** (BfA scraper, future scheduled jobs): a separate worker process, NOT inside Next.js request handlers — Next.js has no built-in scheduler/queue. Once k8s is back in scope, runs as a CronJob writing directly to the same Postgres DB the web app reads. Add a queue (BullMQ + Redis) only if concurrent/retry-capable scraping is needed; a plain CronJob is the default until that's proven necessary.
+- **Spec workflow**: Spec-Kit for spec-driven development (SDD) — write the spec before implementing a feature. Installed via `specify init`; use `/speckit-specify`, `/speckit-plan`, `/speckit-tasks`, `/speckit-implement`.
 - **Testing**: TDD — write the failing test before the implementation, for every feature.
 
 ## Planned: BfA job scraper
@@ -56,3 +59,8 @@ Reference: https://github.com/bundesAPI/jobsuche-api (community-documented, unof
 - Employer logo: `GET /ct/v1/arbeitgeberlogo/{kundennummerHash}` — 404 if none exists, treat as normal.
 
 Qualification criteria from the spec to encode as filters/exclusions: 20–200 Mitarbeiter, Anzeige online > 45 Tage; exclude companies with an in-house recruiting team, Konzerne, already-engaged Personalvermittler, or 5+ parallel vacancies.
+
+<!-- SPECKIT START -->
+For additional context about technologies to be used, project structure,
+shell commands, and other important information, read the current plan
+<!-- SPECKIT END -->

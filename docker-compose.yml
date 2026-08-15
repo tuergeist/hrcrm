@@ -15,7 +15,9 @@ services:
       retries: 10
 
   app:
-    build: .
+    build:
+      context: .
+      target: dev
     restart: unless-stopped
     depends_on:
       db:
@@ -24,6 +26,10 @@ services:
       DATABASE_URL: postgres://hrcrm:hrcrm@db:5432/hrcrm
     ports:
       - "3000:3000"
+    volumes:
+      - .:/app
+      - /app/node_modules
+      - /app/.next
 
 volumes:
   db-data:
