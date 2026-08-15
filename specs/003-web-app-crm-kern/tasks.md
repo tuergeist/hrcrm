@@ -28,8 +28,8 @@ Single Next.js project: `src/app/**`, `src/server/db/**`, `src/components/**`, `
 
 **Purpose**: New dependencies and UI primitives every story's pages/forms need.
 
-- [ ] T001 Add `zod` to `package.json` and install it (`docker compose exec app npm install zod`) — Server Action input validation, `research.md` §2
-- [ ] T002 [P] Add shadcn/ui components needed by this feature: `docker compose exec app npx shadcn@latest add card badge table input label textarea select checkbox alert separator` (`research.md` §9; `button` already exists) — touches only `src/components/ui/*`
+- [X] T001 Add `zod` to `package.json` and install it (`docker compose exec app npm install zod`) — Server Action input validation, `research.md` §2
+- [X] T002 [P] Add shadcn/ui components needed by this feature: `docker compose exec app npx shadcn@latest add card badge table input label textarea select checkbox alert separator` (`research.md` §9; `button` already exists) — touches only `src/components/ui/*`
 
 **Checkpoint**: `npm install` and the shadcn CLI both succeeded; `src/components/ui/` now has the ten primitives listed in `research.md` §9.
 
@@ -41,8 +41,8 @@ Single Next.js project: `src/app/**`, `src/server/db/**`, `src/components/**`, `
 
 **⚠️ CRITICAL**: Must complete before any user story phase begins.
 
-- [ ] T003 Update `src/app/page.tsx` to `redirect("/pipeline")` (Next.js `redirect()` from `next/navigation`)
-- [ ] T004 Update `src/app/layout.tsx` with a top nav linking Pipeline (`/pipeline`) / Neue Firma (`/companies/new`) / Follow-ups (`/follow-ups`) / Dashboard (`/dashboard`) / Archiv (`/companies/closed`) — `plan.md`'s Project Structure
+- [X] T003 Update `src/app/page.tsx` to `redirect("/pipeline")` (Next.js `redirect()` from `next/navigation`)
+- [X] T004 Update `src/app/layout.tsx` with a top nav linking Pipeline (`/pipeline`) / Neue Firma (`/companies/new`) / Follow-ups (`/follow-ups`) / Dashboard (`/dashboard`) / Archiv (`/companies/closed`) — `plan.md`'s Project Structure
 
 **Checkpoint**: `/` redirects to `/pipeline`; every route the feature will add already has a nav entry (targets 404 until their phase lands, which is expected).
 
@@ -58,17 +58,17 @@ Single Next.js project: `src/app/**`, `src/server/db/**`, `src/components/**`, `
 
 > Write these first; run `docker compose exec app npm test` and confirm they FAIL before starting implementation.
 
-- [ ] T005 [P] [US1] Integration test for `getActivePipelineBoard` (all six `PipelineStage` buckets present, only `isActive=true` sequences included, company without contact/vacancy carries the "kein Ansprechpartner"/"keine Vakanz" hint) in `tests/integration/pipeline-board.test.ts`
-- [ ] T006 [P] [US1] Integration test for `getCompanyDetail` (returns company + vacancies + contacts + active sequence with stageChanges/connectionRequest/videoEvent/followUps/closure, plus prior closed sequences) in `tests/integration/company-detail.test.ts`
+- [X] T005 [P] [US1] Integration test for `getActivePipelineBoard` (all six `PipelineStage` buckets present, only `isActive=true` sequences included, company without contact/vacancy carries the "kein Ansprechpartner"/"keine Vakanz" hint) in `tests/integration/pipeline-board.test.ts`
+- [X] T006 [P] [US1] Integration test for `getCompanyDetail` (returns company + vacancies + contacts + active sequence with stageChanges/connectionRequest/videoEvent/followUps/closure, plus prior closed sequences) in `tests/integration/company-detail.test.ts`
 
 ### Implementation for User Story 1
 
-- [ ] T007 [P] [US1] Implement `getActivePipelineBoard(): Promise<Record<PipelineStage, PipelineBoardEntry[]>>` in `src/server/db/outreach-sequence.ts` (`contracts/server-actions.md` §`/pipeline`) — depends on T005
-- [ ] T008 [P] [US1] Implement `getCompanyDetail(companyId): Promise<CompanyDetail>` in `src/server/db/company.ts` (`contracts/server-actions.md` §`/companies/[id]`) — depends on T006
-- [ ] T009 [P] [US1] Create presentational `src/components/pipeline-board.tsx` (six columns, cards link to `/companies/[id]`, no drag-and-drop per `research.md` §1)
-- [ ] T010 [US1] Create `src/app/pipeline/page.tsx` — Server Component calling `getActivePipelineBoard`, rendering `pipeline-board.tsx` — depends on T007, T009
-- [ ] T011 [P] [US1] Create presentational `src/components/company-detail-sections.tsx` (Firmen/Vakanz/Kontakt/Stufenverlauf, read-only sections)
-- [ ] T012 [US1] Create `src/app/companies/[id]/page.tsx` — Server Component calling `getCompanyDetail`, rendering `company-detail-sections.tsx` — depends on T008, T011
+- [X] T007 [P] [US1] Implement `getActivePipelineBoard(): Promise<Record<PipelineStage, PipelineBoardEntry[]>>` in `src/server/db/outreach-sequence.ts` (`contracts/server-actions.md` §`/pipeline`) — depends on T005
+- [X] T008 [P] [US1] Implement `getCompanyDetail(companyId): Promise<CompanyDetail>` in `src/server/db/company.ts` (`contracts/server-actions.md` §`/companies/[id]`) — depends on T006
+- [X] T009 [P] [US1] Create presentational `src/components/pipeline-board.tsx` (six columns, cards link to `/companies/[id]`, no drag-and-drop per `research.md` §1)
+- [X] T010 [US1] Create `src/app/pipeline/page.tsx` — Server Component calling `getActivePipelineBoard`, rendering `pipeline-board.tsx` — depends on T007, T009
+- [X] T011 [P] [US1] Create presentational `src/components/company-detail-sections.tsx` (Firmen/Vakanz/Kontakt/Stufenverlauf, read-only sections)
+- [X] T012 [US1] Create `src/app/companies/[id]/page.tsx` — Server Component calling `getCompanyDetail`, rendering `company-detail-sections.tsx` — depends on T008, T011
 
 **Checkpoint**: `/pipeline` shows six columns; a company created directly in the DB at any stage appears in the right column; opening its card shows the detail view. Independently testable and demoable.
 

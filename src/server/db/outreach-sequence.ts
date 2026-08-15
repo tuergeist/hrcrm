@@ -1,13 +1,24 @@
-import type {
-  Channel,
-  ClosureResult,
-  PipelineStage,
+import {
+  PipelineStage as PipelineStageEnum,
+  type Channel,
+  type ClosureResult,
+  type PipelineStage,
 } from "../../generated/prisma/enums";
 import type { ClosureModel } from "../../generated/prisma/models/Closure";
 import type { ContactModel } from "../../generated/prisma/models/Contact";
 import type { OutreachSequenceModel } from "../../generated/prisma/models/OutreachSequence";
 import { addMonths, computeDeletionDate } from "./deletion-policy";
 import { prisma } from "./client";
+
+/** One card on the pipeline board (contracts/server-actions.md `/pipeline`). */
+export type PipelineBoardEntry = {
+  sequenceId: string;
+  companyId: string;
+  companyName: string;
+  location: string;
+  activeContactName: string | null;
+  vacancyTitle: string | null;
+};
 
 /**
  * Opens a company's first OutreachSequence at PipelineStage.RECHERCHIERT
@@ -212,4 +223,45 @@ export async function countContactAttempts(
   ]);
 
   return (connectionRequest ? 1 : 0) + (videoEvent ? 1 : 0) + followUpCount;
+}
+
+/**
+ * Reads the pipeline board (FR-001): every active OutreachSequence, grouped
+ * by currentStage into all six fixed PipelineStage buckets (empty stages
+ * still render as empty columns), each carrying its company's active
+ * Contact and most recent Vacancy so the board renders without a
+ * second query per card (spec Edge Cases - "kein Ansprechpartner"/"keine
+ * Vakanz" hint).
+ */
+export async function getActivePipelineBoard(): Promise<
+  Record<PipelineStage, PipelineBoardEntry[]>
+> {
+  const sequences = await prisma.outreachSequence.findMany({
+    where: { isActive: true },
+    include: {
+      company: {
+        include: {
+          contacts: { where: { isActive: true }, take: 1 },
+          vacancies: { orderBy: { onlineSince: "desc" }, take: 1 },
+        },
+      },
+    },
+  });
+
+  const board = Object.fromEntries(
+    Object.values(PipelineStageEnum).map((stage) => [stage, []]),
+  ) as unknown as Record<PipelineStage, PipelineBoardEntry[]>;
+
+  for (const sequence of sequences) {
+    board[sequence.currentStage].push({
+      sequenceId: sequence.id,
+      companyId: sequence.companyId,
+      companyName: sequence.company.name,
+      location: sequence.company.location,
+      activeContactName: sequence.company.contacts[0]?.name ?? null,
+      vacancyTitle: sequence.company.vacancies[0]?.title ?? null,
+    });
+  }
+
+  return board;
 }
