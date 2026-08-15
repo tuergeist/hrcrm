@@ -96,5 +96,33 @@ describe("OutreachSequence", () => {
 
       await expect(startOutreachSequence(company.id)).rejects.toThrow();
     });
+
+    it("reopening a company whose only sequence is closed creates sequenceNumber 2", async () => {
+      const company = await prisma.company.create({
+        data: { name: "Epsilon SE", location: "Hamburg", source: "BA" },
+      });
+      const first = await prisma.outreachSequence.create({
+        data: {
+          companyId: company.id,
+          sequenceNumber: 1,
+          currentStage: "RECHERCHIERT",
+          startedAt: new Date(),
+          isActive: false,
+        },
+      });
+      await prisma.closure.create({
+        data: {
+          sequenceId: first.id,
+          result: "KEINE_REAKTION",
+          closedAt: new Date(),
+        },
+      });
+
+      const reopened = await startOutreachSequence(company.id);
+
+      expect(reopened.sequenceNumber).toBe(2);
+      expect(reopened.currentStage).toBe("RECHERCHIERT");
+      expect(reopened.isActive).toBe(true);
+    });
   });
 });

@@ -130,17 +130,17 @@ Single Next.js project: `src/app/**`, `src/server/db/**`, `src/components/**`, `
 
 ### Tests for User Story 4 ⚠️
 
-- [ ] T029 [P] [US4] Add a new failing case to `tests/integration/outreach-sequence.test.ts`: reopening a company whose only sequence is closed (`sequenceNumber: 1`, has a `Closure`) via `startOutreachSequence` produces a new sequence with `sequenceNumber: 2` (`research.md` §6) — existing cases (unique constraint, second-active rejected, fresh company gets `sequenceNumber: 1`) must keep passing
-- [ ] T030 [P] [US4] Integration test for `getDueFollowUps` (day-4/day-10 due logic, excludes sequences with a response) and `recordFollowUp` (plain create, no stage change) in `tests/integration/follow-up-service.test.ts`
-- [ ] T031 [P] [US4] Integration test for `scheduleAppointmentAndAdvanceToAngebot` (sets `appointmentScheduledAt` + advances stage to ANGEBOT, one transaction) in `tests/integration/schedule-appointment.test.ts`
-- [ ] T032 [P] [US4] Integration test for `listClosedSequences` (sequences with `isActive=false`, includes company + closure) in `tests/integration/closed-sequences.test.ts`
+- [X] T029 [P] [US4] Add a new failing case to `tests/integration/outreach-sequence.test.ts`: reopening a company whose only sequence is closed (`sequenceNumber: 1`, has a `Closure`) via `startOutreachSequence` produces a new sequence with `sequenceNumber: 2` (`research.md` §6) — existing cases (unique constraint, second-active rejected, fresh company gets `sequenceNumber: 1`) must keep passing
+- [X] T030 [P] [US4] Integration test for `getDueFollowUps` (day-4/day-10 due logic, excludes sequences with a response) and `recordFollowUp` (plain create, no stage change) in `tests/integration/follow-up-service.test.ts`
+- [X] T031 [P] [US4] Integration test for `scheduleAppointmentAndAdvanceToAngebot` (sets `appointmentScheduledAt` + advances stage to ANGEBOT, one transaction) in `tests/integration/schedule-appointment.test.ts`
+- [X] T032 [P] [US4] Integration test for `listClosedSequences` (sequences with `isActive=false`, includes company + closure) in `tests/integration/closed-sequences.test.ts`
 
 ### Implementation for User Story 4
 
-- [ ] T033 [US4] Fix `startOutreachSequence` in `src/server/db/outreach-sequence.ts`: compute `sequenceNumber` as `(max existing sequenceNumber for companyId) + 1` instead of the hard-coded `1`; "rejects if an active sequence exists" check unchanged (`research.md` §6) — depends on T029
-- [ ] T034 [P] [US4] Implement `getDueFollowUps` and `recordFollowUp` in new `src/server/db/follow-up.ts` — depends on T030
-- [ ] T035 [US4] Implement `scheduleAppointmentAndAdvanceToAngebot` in `src/server/db/outreach-sequence.ts` — depends on T031, sequential after T033 (same file)
-- [ ] T036 [US4] Implement `listClosedSequences` in `src/server/db/outreach-sequence.ts` — depends on T032, sequential after T035 (same file)
+- [X] T033 [US4] Fix `startOutreachSequence` in `src/server/db/outreach-sequence.ts`: compute `sequenceNumber` as `(max existing sequenceNumber for companyId) + 1` instead of the hard-coded `1`; "rejects if an active sequence exists" check unchanged (`research.md` §6) — depends on T029
+- [X] T034 [P] [US4] Implement `getDueFollowUps` and `recordFollowUp` in new `src/server/db/follow-up.ts` — depends on T030
+- [X] T035 [US4] Implement `scheduleAppointmentAndAdvanceToAngebot` in `src/server/db/outreach-sequence.ts` — depends on T031, sequential after T033 (same file)
+- [X] T036 [US4] Implement `listClosedSequences` in `src/server/db/outreach-sequence.ts` — depends on T032, sequential after T035 (same file)
 - [ ] T037 [US4] Create `src/app/follow-ups/actions.ts` — `recordFollowUpDone(sequenceId, followUpNumber, sentAt, channel)` calling `recordFollowUp`, `revalidatePath("/follow-ups")` — depends on T034
 - [ ] T038 [US4] Create `src/app/follow-ups/page.tsx` (`?date=`, default today) — Server Component calling `getDueFollowUps`, list with per-row "erledigt" action and a link to the company's Abschluss form — depends on T034, T037
 - [ ] T039 [US4] Extend `src/app/companies/[id]/actions.ts` with `closeCompanySequence` (TERMIN path calls `scheduleAppointmentAndAdvanceToAngebot` then existing `closeSequence`; ABSAGE/KEINE_REAKTION call `closeSequence` directly) and `reopenCompany` (calls `startOutreachSequence`); `revalidatePath` per `contracts/server-actions.md`'s table — depends on T033, T035, T036

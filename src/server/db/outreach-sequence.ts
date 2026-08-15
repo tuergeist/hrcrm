@@ -21,14 +21,16 @@ export type PipelineBoardEntry = {
 };
 
 /**
- * Opens a company's first OutreachSequence at PipelineStage.RECHERCHIERT
- * (sequenceNumber 1), inserting the matching initial PipelineStageChange row
- * in one transaction - same "single write path" discipline
- * advancePipelineStage uses for later transitions
- * (specs/001-crm-datenmodell/contracts/service-layer.md, I1). Rejects when
- * the company already has an active sequence (the DB's partial unique index
- * would also catch this, but a domain-specific error message here matches
- * the other functions in this file).
+ * Opens a company's next OutreachSequence at PipelineStage.RECHERCHIERT,
+ * inserting the matching initial PipelineStageChange row in one transaction
+ * - same "single write path" discipline advancePipelineStage uses for later
+ * transitions (specs/001-crm-datenmodell/contracts/service-layer.md, I1).
+ * `sequenceNumber` is the highest existing sequenceNumber for this company
+ * plus one (`1` for a genuinely new company, `2`+ when reopening a company
+ * whose prior sequence(s) are all closed - FR-017, research.md §6). Rejects
+ * when the company already has an active sequence (the DB's partial unique
+ * index would also catch this, but a domain-specific error message here
+ * matches the other functions in this file).
  */
 export async function startOutreachSequence(
   companyId: string,
@@ -45,10 +47,16 @@ export async function startOutreachSequence(
   const startedAt = new Date();
 
   return prisma.$transaction(async (tx) => {
+    const { _max } = await tx.outreachSequence.aggregate({
+      where: { companyId },
+      _max: { sequenceNumber: true },
+    });
+    const sequenceNumber = (_max.sequenceNumber ?? 0) + 1;
+
     const sequence = await tx.outreachSequence.create({
       data: {
         companyId,
-        sequenceNumber: 1,
+        sequenceNumber,
         currentStage: "RECHERCHIERT",
         isActive: true,
         startedAt,
@@ -223,6 +231,44 @@ export async function countContactAttempts(
   ]);
 
   return (connectionRequest ? 1 : 0) + (videoEvent ? 1 : 0) + followUpCount;
+}
+
+/**
+ * Sets `appointmentScheduledAt` and advances the sequence to ANGEBOT via
+ * advancePipelineStage (research.md §7 - the one sanctioned way to reach
+ * PipelineStage.ANGEBOT). Called by closeCompanySequence before closeSequence
+ * when the Abschluss result is TERMIN.
+ */
+export async function scheduleAppointmentAndAdvanceToAngebot(
+  sequenceId: string,
+  appointmentScheduledAt: Date,
+): Promise<OutreachSequenceModel> {
+  await prisma.outreachSequence.update({
+    where: { id: sequenceId },
+    data: { appointmentScheduledAt },
+  });
+  return advancePipelineStage(sequenceId, "ANGEBOT", appointmentScheduledAt);
+}
+
+/** One row of {@link listClosedSequences} - FR-013 archive. */
+export type ClosedSequenceEntry = OutreachSequenceModel & {
+  company: { id: string; name: string; location: string };
+  closure: ClosureModel | null;
+};
+
+/**
+ * Lists every closed (isActive=false) sequence for the FR-013 archive
+ * (`/companies/closed`), including its company and Closure.
+ */
+export async function listClosedSequences(): Promise<ClosedSequenceEntry[]> {
+  return prisma.outreachSequence.findMany({
+    where: { isActive: false },
+    include: {
+      company: { select: { id: true, name: true, location: true } },
+      closure: true,
+    },
+    orderBy: { updatedAt: "desc" },
+  });
 }
 
 /**
