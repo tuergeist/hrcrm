@@ -24,6 +24,10 @@ services:
         condition: service_healthy
     environment:
       DATABASE_URL: postgres://hrcrm:hrcrm@db:5432/hrcrm
+      BFA_API_BASE_URL: https://rest.arbeitsagentur.de/jobboerse/jobsuche-service
+      BFA_API_KEY: jobboerse-jobsuche
+      BFA_SEARCH_REGION: Hamburg
+      BFA_REQUEST_DELAY_MS: "200"
     ports:
       - "3000:3000"
     volumes:
