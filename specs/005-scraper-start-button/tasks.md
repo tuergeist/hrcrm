@@ -43,8 +43,8 @@ Single Next.js project (per plan.md): `src/app/scraper/`, `src/server/bfa/`, `sr
 
 **⚠️ CRITICAL**: No user story's `page.tsx` work can begin until this phase is complete.
 
-- [ ] T003 Failing integration test for `getLatestScraperRun()` in `tests/integration/scraper-run.test.ts` — asserts it returns `null` when no `ScraperRun` row exists, and returns the most-recently-started row (by `startedAt`) when multiple rows exist
-- [ ] T004 Implement `getLatestScraperRun(): Promise<ScraperRunModel | null>` in `src/server/db/scraper-run.ts` as `prisma.scraperRun.findFirst({ orderBy: { startedAt: "desc" } })` (contracts/scraper-service-layer.md) — makes T003 pass
+- [X] T003 Failing integration test for `getLatestScraperRun()` in `tests/integration/scraper-run.test.ts` — asserts it returns `null` when no `ScraperRun` row exists, and returns the most-recently-started row (by `startedAt`) when multiple rows exist
+- [X] T004 Implement `getLatestScraperRun(): Promise<ScraperRunModel | null>` in `src/server/db/scraper-run.ts` as `prisma.scraperRun.findFirst({ orderBy: { startedAt: "desc" } })` (contracts/scraper-service-layer.md) — makes T003 pass
 
 **Checkpoint**: `getLatestScraperRun()` available and tested. User story implementation can now begin.
 

@@ -51,3 +51,12 @@ export async function finishScraperRun(
     },
   });
 }
+
+/**
+ * Reads the most-recently-started ScraperRun row, or null when the feature
+ * has never been run yet (contracts/scraper-service-layer.md). Thin wrapper
+ * used by /scraper's page render.
+ */
+export async function getLatestScraperRun(): Promise<ScraperRunModel | null> {
+  return prisma.scraperRun.findFirst({ orderBy: { startedAt: "desc" } });
+}

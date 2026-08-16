@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { prisma } from "../../src/server/db/client";
 import {
   finishScraperRun,
+  getLatestScraperRun,
   startScraperRun,
 } from "../../src/server/db/scraper-run";
 import { resetDb } from "./helpers/reset-db";
@@ -64,5 +65,21 @@ describe("scraper-run", () => {
 
     expect(finished.status).toBe("FAILED");
     expect(finished.errorMessage).toBe("another run is already in progress");
+  });
+
+  it("getLatestScraperRun returns null when no ScraperRun row exists", async () => {
+    await expect(getLatestScraperRun()).resolves.toBeNull();
+  });
+
+  it("getLatestScraperRun returns the most-recently-started row when multiple exist", async () => {
+    const older = await startScraperRun({ wo: "Hamburg" });
+    // Ensure a distinct startedAt ordering even if the clock resolution is coarse.
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    const newer = await startScraperRun({ wo: "Berlin" });
+
+    const latest = await getLatestScraperRun();
+
+    expect(latest?.id).toBe(newer.id);
+    expect(latest?.id).not.toBe(older.id);
   });
 });
