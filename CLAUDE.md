@@ -64,7 +64,7 @@ Every route under `src/app/` is a Server Component: an `async function Page()` t
 
 ## BfA job scraper (implemented)
 
-A standalone worker script (`src/worker/bfa-scraper.ts`), invoked manually via `docker compose exec app npm run scraper:bfa` (never automatic, never part of `docker compose up` — same convention as migrations). Queries the Bundesagentur für Arbeit Jobsuche API for open vacancies in a configurable region, imports new companies/vacancies into the CRM at `PipelineStage.RECHERCHIERT`, deduplicates against already-known companies/vacancies, auto-excludes employers with 5+ parallel open postings, and logs one `ScraperRun` row per execution (`docker compose exec app npx prisma studio` → `ScraperRun`, latest row by `startedAt`, is currently the only way to see a run's outcome — no CRM UI view yet).
+A standalone worker script (`src/worker/bfa-scraper.ts`), invoked either via the CLI (`docker compose exec app npm run scraper:bfa`, never automatic, never part of `docker compose up` — same convention as migrations) or from the Web-App's `/scraper` page (`specs/005-scraper-start-button`, see below). Queries the Bundesagentur für Arbeit Jobsuche API for open vacancies in a configurable region, imports new companies/vacancies into the CRM at `PipelineStage.RECHERCHIERT`, deduplicates against already-known companies/vacancies, auto-excludes employers with 5+ parallel open postings, and logs one `ScraperRun` row per execution (`/scraper` shows the latest run's status and result counts; `docker compose exec app npx prisma studio` → `ScraperRun` still works for full history/debugging).
 
 Reference: https://github.com/bundesAPI/jobsuche-api (community-documented, unofficial). Base URL confirmed against the live `openapi.yaml`: `https://rest.arbeitsagentur.de/jobboerse/jobsuche-service`.
 
@@ -78,19 +78,28 @@ Reference: https://github.com/bundesAPI/jobsuche-api (community-documented, unof
 
 Manual (not encoded as a filter) qualification criteria from the spec still apply at review time: 20–200 Mitarbeiter, exclude companies with an in-house recruiting team, Konzerne, or an already-engaged Personalvermittler.
 
+## Scraper-Start aus der Web-App (implemented, `specs/005-scraper-start-button`)
+
+`/scraper` (nav link "Scraper") adds a "Scraper starten" button and a latest-run status/result card, so triggering a run no longer requires the CLI. `src/app/scraper/actions.ts`'s `startScraperRunAction`: reconciles any stale `RUNNING` row (`reconcileStaleRun`, `src/server/db/scraper-run.ts` — flips it to `FAILED` with a fixed message when `isRunActive()` finds no session actually holding the lock, i.e. a crashed worker), then gates on `isRunActive()` (`src/server/bfa/import.ts`, a non-blocking `pg_try_advisory_lock`-and-immediately-release probe on the same `RUN_LOCK_KEY` `acquireRunLock` uses — the lock, not `ScraperRun.status` alone, is the source of truth), and only if free spawns `npm run scraper:bfa` as a detached, un-awaited `child_process.spawn` (`{ detached: true, stdio: "ignore" }.unref()`) — the HTTP request returns in milliseconds, the scrape itself runs as a fully separate OS process. `page.tsx` calls `reconcileStaleRun()` on every view before rendering, so the displayed state self-heals without needing a new run attempt.
+
+Known gap, not addressed by this feature: the production Docker `runner` stage doesn't ship `tsx`/`src/worker/`, so this spawn only works against the `dev` Compose target — no production/k8s deployment exists yet to test against (`specs/005-scraper-start-button/research.md` §1).
+
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
 shell commands, and other important information, read the current plan:
-`specs/004-ui-ux-redesign/plan.md` (UI/UX-Überarbeitung: redesigns the
-already-implemented `specs/003-web-app-crm-kern` routes — no new entities, no
-new business logic. New `/today` guided landing page (new `/` redirect
-target) aggregating due work via new `getTodayOverview`
-(`src/server/db/today.ts`); company detail page highlights one next step per
-pipeline stage via a new pure `getNextAction` (`src/lib/next-action.ts`);
-pipeline cards get one-click quick actions reusing existing Server Actions
-unchanged; a shared `src/lib/pipeline-stage.ts` (stage colors/labels) plus
-`PageHeader`/`EmptyState`/skeleton/error-boundary components give every page
-one consistent visual system; KPI dashboard renders hand-rolled inline-SVG
-charts (no new npm dependency — `research.md` §6, `dataviz` skill consulted).
-Test runner: Vitest (see plan's Technical Context + research.md §7).
+`specs/005-scraper-start-button/plan.md` (Scraper-Start aus der Web-App: adds
+a new `/scraper` route with a start button and latest-run status/result view
+over the already-existing `specs/002-bfa-scraper` worker/lock/`ScraperRun` —
+no new entity, no schema change. `startScraperRunAction`
+(`src/app/scraper/actions.ts`) reconciles any stale `RUNNING` row via new
+`reconcileStaleRun()` (`src/server/db/scraper-run.ts`), probes the existing
+Postgres advisory lock non-blockingly via new `isRunActive()`
+(`src/server/bfa/import.ts`, `pg_try_advisory_lock` + immediate
+`pg_advisory_unlock` on a dedicated connection — the lock, not
+`ScraperRun.status`, is the source of truth per FR-002/FR-004), and only
+then spawns the existing `npm run scraper:bfa` command as a detached,
+un-awaited `child_process.spawn` — never executing scrape logic inline in
+the request/response cycle. See `research.md` §1–5 for the full rationale
+(spawn mechanism, lock-probe race analysis, stale-row reconciliation, route
+placement, testing approach).
 <!-- SPECKIT END -->

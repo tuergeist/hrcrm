@@ -45,6 +45,8 @@ Umgesetzt: `specs/002-bfa-scraper/` (Plan, Tasks, Worker in `src/worker/bfa-scra
 - [x] Dedup gegen bestehende Firmen (manuell oder vom Scraper angelegt) + Lauf-Serialisierung (Advisory Lock)
 - [ ] Scheduling (CronJob-Intervall) — der Worker-Befehl selbst ist bereit, das eigentliche CronJob-Manifest ist Teil von „k8s-Manifeste" unten
 
+Umgesetzt: `specs/005-scraper-start-button/` — manuelles Starten braucht nicht mehr die CLI: `/scraper` in der Web-App zeigt einen Start-Button plus Status/Ergebnis des letzten Laufs (läuft / fertig mit Zahlen / fehlgeschlagen mit Fehlermeldung). Verhindert doppelte gleichzeitige Läufe und erkennt einen abgestürzten Lauf (hängt bei „läuft", aber der Prozess reagiert nicht mehr) automatisch beim nächsten Seitenaufruf.
+
 ## Offen / später
 
 - [ ] Auth (Multi-User, einfache Rollen?)
