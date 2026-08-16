@@ -1,6 +1,10 @@
 import type { ScraperRunStatus } from "../../generated/prisma/enums";
 import type { ScraperRunModel } from "../../generated/prisma/models/ScraperRun";
+import { isRunActive } from "../bfa/import";
 import { prisma } from "./client";
+
+const STALE_RUN_ERROR_MESSAGE =
+  "Lauf abgebrochen: Prozess reagiert nicht mehr (Sperre nicht mehr gehalten).";
 
 /**
  * Inserts a ScraperRun row with status=RUNNING (FR-009) - so a crashed run
@@ -59,4 +63,32 @@ export async function finishScraperRun(
  */
 export async function getLatestScraperRun(): Promise<ScraperRunModel | null> {
   return prisma.scraperRun.findFirst({ orderBy: { startedAt: "desc" } });
+}
+
+/**
+ * Self-healing for a crashed worker: if the latest ScraperRun row is stuck
+ * at RUNNING but no session actually holds the run lock anymore (per
+ * isRunActive), flips it to FAILED with a fixed message, preserving its
+ * pre-existing counters/warnings (specs/005 research.md §3). No-op (null)
+ * when there's no row, the latest row isn't RUNNING, or a run is genuinely
+ * still active. Idempotent - safe to call on every page view and before
+ * every start attempt.
+ */
+export async function reconcileStaleRun(): Promise<ScraperRunModel | null> {
+  const latest = await prisma.scraperRun.findFirst({
+    orderBy: { startedAt: "desc" },
+  });
+  if (!latest || latest.status !== "RUNNING") return null;
+
+  if (await isRunActive()) return null;
+
+  return finishScraperRun(latest.id, {
+    status: "FAILED",
+    errorMessage: STALE_RUN_ERROR_MESSAGE,
+    vacanciesFoundCount: latest.vacanciesFoundCount,
+    companiesCreatedCount: latest.companiesCreatedCount,
+    autoExcludedCount: latest.autoExcludedCount,
+    duplicatesSkippedCount: latest.duplicatesSkippedCount,
+    warnings: (latest.warnings as string[] | null) ?? undefined,
+  });
 }

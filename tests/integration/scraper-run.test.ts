@@ -1,11 +1,16 @@
+import { Client } from "pg";
 import { afterEach, describe, expect, it } from "vitest";
 import { prisma } from "../../src/server/db/client";
 import {
   finishScraperRun,
   getLatestScraperRun,
+  reconcileStaleRun,
   startScraperRun,
 } from "../../src/server/db/scraper-run";
 import { resetDb } from "./helpers/reset-db";
+
+// Must match RUN_LOCK_KEY in src/server/bfa/import.ts.
+const RUN_LOCK_KEY = 918273645;
 
 describe("scraper-run", () => {
   afterEach(async () => {
@@ -81,5 +86,84 @@ describe("scraper-run", () => {
 
     expect(latest?.id).toBe(newer.id);
     expect(latest?.id).not.toBe(older.id);
+  });
+
+  describe("reconcileStaleRun", () => {
+    let lockHolder: Client | undefined;
+
+    afterEach(async () => {
+      if (lockHolder) {
+        await lockHolder.query("SELECT pg_advisory_unlock($1)", [RUN_LOCK_KEY]);
+        await lockHolder.end();
+        lockHolder = undefined;
+      }
+    });
+
+    it("is a no-op when no row exists", async () => {
+      await expect(reconcileStaleRun()).resolves.toBeNull();
+    });
+
+    it("is a no-op when the latest row is SUCCESS", async () => {
+      const run = await startScraperRun({ wo: "Hamburg" });
+      await finishScraperRun(run.id, {
+        status: "SUCCESS",
+        vacanciesFoundCount: 1,
+        companiesCreatedCount: 1,
+        autoExcludedCount: 0,
+        duplicatesSkippedCount: 0,
+      });
+
+      await expect(reconcileStaleRun()).resolves.toBeNull();
+      const stored = await prisma.scraperRun.findUniqueOrThrow({
+        where: { id: run.id },
+      });
+      expect(stored.status).toBe("SUCCESS");
+    });
+
+    it("is a no-op when the latest row is FAILED", async () => {
+      const run = await startScraperRun({ wo: "Hamburg" });
+      await finishScraperRun(run.id, {
+        status: "FAILED",
+        errorMessage: "boom",
+        vacanciesFoundCount: 0,
+        companiesCreatedCount: 0,
+        autoExcludedCount: 0,
+        duplicatesSkippedCount: 0,
+      });
+
+      await expect(reconcileStaleRun()).resolves.toBeNull();
+    });
+
+    it("is a no-op when the latest row is RUNNING but a concurrent connection genuinely holds the lock", async () => {
+      await startScraperRun({ wo: "Hamburg" });
+      lockHolder = new Client({ connectionString: process.env.DATABASE_URL });
+      await lockHolder.connect();
+      await lockHolder.query("SELECT pg_try_advisory_lock($1)", [RUN_LOCK_KEY]);
+
+      const result = await reconcileStaleRun();
+
+      expect(result).toBeNull();
+      const stored = await prisma.scraperRun.findFirst({
+        orderBy: { startedAt: "desc" },
+      });
+      expect(stored?.status).toBe("RUNNING");
+    });
+
+    it("flips a RUNNING row with no active lock-holder to FAILED with the fixed message, preserving counters/warnings", async () => {
+      const run = await startScraperRun({ wo: "Hamburg" });
+
+      const result = await reconcileStaleRun();
+
+      expect(result?.id).toBe(run.id);
+      expect(result?.status).toBe("FAILED");
+      expect(result?.errorMessage).toBe(
+        "Lauf abgebrochen: Prozess reagiert nicht mehr (Sperre nicht mehr gehalten).",
+      );
+      expect(result?.vacanciesFoundCount).toBe(0);
+      expect(result?.companiesCreatedCount).toBe(0);
+      expect(result?.autoExcludedCount).toBe(0);
+      expect(result?.duplicatesSkippedCount).toBe(0);
+      expect(result?.finishedAt).toBeInstanceOf(Date);
+    });
   });
 });
