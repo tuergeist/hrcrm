@@ -23,6 +23,7 @@ const NAV_LINKS = [
   { href: "/pipeline", label: "Pipeline" },
   { href: "/companies/new", label: "Neue Firma" },
   { href: "/follow-ups", label: "Follow-ups" },
+  { href: "/scraper", label: "Scraper" },
   { href: "/dashboard", label: "Dashboard" },
   { href: "/companies/closed", label: "Archiv" },
 ];
