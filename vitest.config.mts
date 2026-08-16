@@ -1,13 +1,21 @@
-import { loadEnv } from "vite";
+import { readFileSync } from "node:fs";
+import { parse } from "dotenv";
 import { defineConfig } from "vitest/config";
+
+// dotenv.parse (not vite's loadEnv) is deliberate: loadEnv lets an existing
+// process.env value win over the .env file, which is exactly wrong here -
+// docker-compose.yml always sets DATABASE_URL to the dev "hrcrm" database
+// for the app container, and that must NOT leak into the test run (it
+// would make every afterEach's resetDb() truncate the real dev database).
+const testEnv = parse(readFileSync(".env.test"));
 
 export default defineConfig({
   test: {
     environment: "node",
     include: ["tests/unit/**/*.test.ts", "tests/integration/**/*.test.ts"],
-    // Loads .env.test (DATABASE_URL for the hrcrm_test database) into
-    // process.env for integration tests; unit tests ignore it.
-    env: loadEnv("test", process.cwd(), ""),
+    // Forces DATABASE_URL (hrcrm_test) for integration tests regardless of
+    // what's already in process.env; unit tests ignore it.
+    env: testEnv,
     // Setup phase (T001-T004) has no test files yet; keep `npm test` green
     // until the first test lands in Phase 3.
     passWithNoTests: true,
