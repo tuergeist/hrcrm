@@ -52,3 +52,4 @@ Umgesetzt: `specs/005-scraper-start-button/` — manuelles Starten braucht nicht
 - [ ] Auth (Multi-User, einfache Rollen?)
 - [ ] LinkedIn-Schritt: manuell bleiben oder Automatisierung prüfen
 - [ ] k8s-Manifeste (Web-App-Deployment, Worker/CronJob) — erstmal zurückgestellt, lokal läuft alles über Docker Compose
+- [ ] `/scraper`-Start-Button spawnt `npm run scraper:bfa` (braucht `tsx` + `src/worker/`) — funktioniert nur mit dem Docker-`dev`-Target, nicht mit dem schlanken Produktions-Image (`runner`-Stage hat kein `tsx`). Vor einem echten Deploy klären: Worker-Skript ins Produktions-Image aufnehmen, oder Trigger-Mechanismus fürs Deployment anders lösen.
