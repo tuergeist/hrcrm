@@ -58,6 +58,32 @@ export async function releaseRunLock(): Promise<void> {
   }
 }
 
+/**
+ * Non-blocking probe for "is a run currently active" (specs/005 FR-002/
+ * FR-004): acquires RUN_LOCK_KEY on a dedicated connection and immediately
+ * releases it if acquired, so it never holds the lock itself. Returns true
+ * when another session already holds it (a real worker run in progress).
+ * Ground truth in preference to ScraperRun.status alone, which a crashed
+ * process can leave stuck at RUNNING forever.
+ */
+export async function isRunActive(): Promise<boolean> {
+  const connection = new PgClient({ connectionString: process.env.DATABASE_URL });
+  await connection.connect();
+  try {
+    const result = await connection.query<{ locked: boolean }>(
+      "SELECT pg_try_advisory_lock($1) AS locked",
+      [RUN_LOCK_KEY],
+    );
+    const acquired = result.rows[0]?.locked === true;
+    if (acquired) {
+      await connection.query("SELECT pg_advisory_unlock($1)", [RUN_LOCK_KEY]);
+    }
+    return !acquired;
+  } finally {
+    await connection.end();
+  }
+}
+
 export type FindOrCreateCompanyInput = {
   name: string;
   location: string;
