@@ -194,6 +194,39 @@ describe("getTodayOverview", () => {
     expect(overview.pendingVideos[1].companyId).toBe(newerCompany.id);
   });
 
+  it("excludes a VERNETZT sequence from pendingVideos once its company is marked qualified=false (e.g. disqualified after already reaching VERNETZT)", async () => {
+    const company = await prisma.company.create({
+      data: {
+        name: "Nachträglich Ausgeschlossen GmbH",
+        location: "Hamburg",
+        source: "BA",
+        qualified: false,
+        exclusionReason: "KONZERN",
+      },
+    });
+    const sequence = await prisma.outreachSequence.create({
+      data: {
+        companyId: company.id,
+        sequenceNumber: 1,
+        currentStage: "VERNETZT",
+        isActive: true,
+        startedAt: new Date("2026-01-01"),
+      },
+    });
+    await prisma.connectionRequest.create({
+      data: {
+        sequenceId: sequence.id,
+        requestedAt: new Date("2026-01-01"),
+        acceptedAt: new Date("2026-01-02"),
+        channel: "LINKEDIN",
+      },
+    });
+
+    const overview = await getTodayOverview(new Date("2026-01-06"));
+
+    expect(overview.pendingVideos).toHaveLength(0);
+  });
+
   it("lists an unqualified RECHERCHIERT company in unqualifiedCompanies, sorted by earliest vacancy.onlineSince ascending", async () => {
     const laterVacancyCompany = await prisma.company.create({
       data: { name: "Später Online GmbH", location: "Essen", source: "BA" },

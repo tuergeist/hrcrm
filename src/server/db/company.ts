@@ -91,18 +91,21 @@ export async function createCompanyWithVacancy(
 }
 
 /**
- * Sets a company's qualification decision (FR-004). Enforces the one
- * invariant Prisma's schema can't express as a DB constraint: `qualified =
- * false` requires an `exclusionReason` (data-model.md "Company").
- * `qualified = true` clears any prior exclusion reason/note.
+ * Sets a company's qualification decision (FR-004): true (qualifiziert),
+ * false (ausgeschlossen), or null (offen - resets a prior decision).
+ * Enforces the one invariant Prisma's schema can't express as a DB
+ * constraint: `qualified = false` requires an `exclusionReason`
+ * (data-model.md "Company"). Any other value (true or null) clears a prior
+ * exclusion reason/note - there's no such thing as a qualified or
+ * undecided company with a leftover exclusion reason.
  */
 export async function setQualification(
   companyId: string,
-  qualified: boolean,
+  qualified: boolean | null,
   exclusionReason?: ExclusionReason,
   exclusionReasonNote?: string,
 ): Promise<CompanyModel> {
-  if (!qualified && !exclusionReason) {
+  if (qualified === false && !exclusionReason) {
     throw new Error(
       "setQualification: exclusionReason is required when qualified is false",
     );
@@ -112,8 +115,9 @@ export async function setQualification(
     where: { id: companyId },
     data: {
       qualified,
-      exclusionReason: qualified ? null : exclusionReason,
-      exclusionReasonNote: qualified ? null : (exclusionReasonNote ?? null),
+      exclusionReason: qualified === false ? exclusionReason : null,
+      exclusionReasonNote:
+        qualified === false ? (exclusionReasonNote ?? null) : null,
     },
   });
 }

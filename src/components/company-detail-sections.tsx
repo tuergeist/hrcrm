@@ -9,7 +9,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -122,50 +122,92 @@ export function CompanySection({
           <summary className="cursor-pointer font-medium">
             Qualifikation bearbeiten
           </summary>
-          <form
-            action={setCompanyQualification.bind(null, company.id)}
-            className="mt-2 flex flex-col gap-2"
-          >
-            <Label htmlFor="qualified">Qualifikation setzen</Label>
-            <Select
-              name="qualified"
-              defaultValue={
-                company.qualified === false ? "false" : "true"
-              }
-            >
-              <SelectTrigger id="qualified" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="true">qualifiziert</SelectItem>
-                <SelectItem value="false">ausgeschlossen</SelectItem>
-              </SelectContent>
-            </Select>
-            <Label htmlFor="exclusionReason">Ausschlussgrund</Label>
-            <Select
-              name="exclusionReason"
-              defaultValue={company.exclusionReason ?? undefined}
-            >
-              <SelectTrigger id="exclusionReason" className="w-full">
-                <SelectValue placeholder="-" />
-              </SelectTrigger>
-              <SelectContent>
-                {EXCLUSION_REASON_OPTIONS.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Textarea
-              name="exclusionReasonNote"
-              placeholder="Notiz zum Ausschlussgrund"
-              defaultValue={company.exclusionReasonNote ?? ""}
-            />
-            <Button type="submit" size="sm" className="self-start">
-              Speichern
-            </Button>
-          </form>
+          <div className="mt-2 flex flex-col gap-2">
+            <div className="flex w-fit items-start overflow-hidden rounded-md border">
+              <form
+                action={setCompanyQualification.bind(null, company.id)}
+                className="contents"
+              >
+                <input type="hidden" name="qualified" value="OFFEN" />
+                <Button
+                  type="submit"
+                  size="sm"
+                  variant={company.qualified == null ? "default" : "ghost"}
+                  className="rounded-none"
+                >
+                  Offen
+                </Button>
+              </form>
+              <form
+                action={setCompanyQualification.bind(null, company.id)}
+                className="contents"
+              >
+                <input type="hidden" name="qualified" value="QUALIFIZIERT" />
+                <Button
+                  type="submit"
+                  size="sm"
+                  variant={company.qualified === true ? "default" : "ghost"}
+                  className="rounded-none border-x"
+                >
+                  Qualifiziert
+                </Button>
+              </form>
+              <details>
+                <summary
+                  className={cn(
+                    buttonVariants({
+                      size: "sm",
+                      variant:
+                        company.qualified === false ? "destructive" : "ghost",
+                    }),
+                    "cursor-pointer list-none rounded-none [&::-webkit-details-marker]:hidden",
+                  )}
+                >
+                  Ausgeschlossen
+                </summary>
+                <form
+                  action={setCompanyQualification.bind(null, company.id)}
+                  className="mt-2 flex flex-col gap-2"
+                >
+                  <input type="hidden" name="qualified" value="AUSGESCHLOSSEN" />
+                  <Label htmlFor="exclusionReason">Ausschlussgrund</Label>
+                  <Select
+                    name="exclusionReason"
+                    defaultValue={company.exclusionReason ?? undefined}
+                  >
+                    <SelectTrigger id="exclusionReason" className="w-full">
+                      <SelectValue placeholder="Grund wählen" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {EXCLUSION_REASON_OPTIONS.map((option) => (
+                        <SelectItem key={option.value} value={option.value}>
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Textarea
+                    name="exclusionReasonNote"
+                    placeholder="Notiz zum Ausschlussgrund"
+                    defaultValue={company.exclusionReasonNote ?? ""}
+                  />
+                  <Button
+                    type="submit"
+                    size="sm"
+                    variant="destructive"
+                    className="self-start"
+                  >
+                    Ausschließen
+                  </Button>
+                </form>
+              </details>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Ausgeschlossene Firmen verschwinden aus der aktiven
+              Pipeline-Übersicht und der Startseite &quot;Heute&quot; -
+              erreichbar bleiben sie hier über &quot;Offen&quot;.
+            </p>
+          </div>
         </details>
       </CardContent>
     </Card>

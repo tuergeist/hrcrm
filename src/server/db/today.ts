@@ -72,6 +72,13 @@ export async function getTodayOverview(onDate: Date): Promise<TodayOverview> {
         isActive: true,
         currentStage: "VERNETZT",
         videoEvent: null,
+        // A company reaching VERNETZT is normally already qualified=true,
+        // but qualification can be edited at any stage - excluding false
+        // here (not: false would also drop qualified=null, which can't
+        // actually occur this late, but the explicit OR keeps this query
+        // correct regardless) keeps this list consistent with the pipeline
+        // board, which already hides disqualified companies everywhere.
+        company: { OR: [{ qualified: true }, { qualified: null }] },
       },
       include: {
         company: {

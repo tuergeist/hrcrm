@@ -293,7 +293,18 @@ export async function getActivePipelineBoard(): Promise<
   Record<PipelineStage, PipelineBoardEntry[]>
 > {
   const sequences = await prisma.outreachSequence.findMany({
-    where: { isActive: true },
+    // qualified: false excluded (specs/003 FR-001/US1 Acceptance #2) - an
+    // excluded company has nothing left to do in the active pipeline; it
+    // stays reachable via its own detail page and can be reopened (offen)
+    // there if the exclusion was a mistake. `qualified: { not: false }`
+    // would look equivalent but Prisma compiles that to standard SQL
+    // three-valued-logic semantics (`column <> false`), which drops NULL
+    // rows too (offen/undecided companies) - an explicit OR is required to
+    // keep both `true` and `null` (only exclude the literal `false`).
+    where: {
+      isActive: true,
+      OR: [{ company: { qualified: true } }, { company: { qualified: null } }],
+    },
     include: {
       company: {
         include: {

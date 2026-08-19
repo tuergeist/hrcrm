@@ -52,6 +52,31 @@ describe("getActivePipelineBoard", () => {
     expect(board.ANGEBOT).toHaveLength(0);
   });
 
+  it("excludes companies marked qualified=false, even with an active sequence - nothing to do with an excluded company on the board", async () => {
+    const company = await prisma.company.create({
+      data: {
+        name: "Konzern AG",
+        location: "Frankfurt",
+        source: "BA",
+        qualified: false,
+        exclusionReason: "KONZERN",
+      },
+    });
+    await prisma.outreachSequence.create({
+      data: {
+        companyId: company.id,
+        sequenceNumber: 1,
+        currentStage: "RECHERCHIERT",
+        isActive: true,
+        startedAt: new Date(),
+      },
+    });
+
+    const board = await getActivePipelineBoard();
+
+    expect(board.RECHERCHIERT).toHaveLength(0);
+  });
+
   it("carries a 'kein Ansprechpartner'/'keine Vakanz' hint when a company has neither", async () => {
     const company = await prisma.company.create({
       data: { name: "Beta AG", location: "München", source: "BA" },

@@ -44,4 +44,20 @@ describe("setQualification", () => {
     expect(found.qualified).toBe(true);
     expect(found.exclusionReason).toBeNull();
   });
+
+  it("resets to offen (qualified=null) and clears any prior exclusionReason/note", async () => {
+    const company = await prisma.company.create({
+      data: { name: "Delta KG", location: "Bremen", source: "BA" },
+    });
+    await setQualification(company.id, false, "KONZERN", "Teil eines Konzerns");
+
+    await setQualification(company.id, null);
+
+    const found = await prisma.company.findUniqueOrThrow({
+      where: { id: company.id },
+    });
+    expect(found.qualified).toBeNull();
+    expect(found.exclusionReason).toBeNull();
+    expect(found.exclusionReasonNote).toBeNull();
+  });
 });

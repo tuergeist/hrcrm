@@ -27,12 +27,18 @@ function optional(value: FormDataEntryValue | null): string | undefined {
 }
 
 const qualificationSchema = z.object({
-  qualified: z.enum(["true", "false"]),
+  qualified: z.enum(["OFFEN", "QUALIFIZIERT", "AUSGESCHLOSSEN"]),
   exclusionReason: z.enum(ExclusionReason).optional(),
   exclusionReasonNote: z.string().optional(),
 });
 
-/** FR-005: sets or clears a company's qualification decision. */
+/**
+ * FR-005: sets or clears a company's qualification decision - three
+ * distinct actions (button group in the UI, not an independent
+ * qualified/exclusionReason pair), so a company can never end up
+ * "qualifiziert" or "offen" while still carrying a leftover
+ * exclusionReason from a previous decision.
+ */
 export async function setCompanyQualification(
   companyId: string,
   formData: FormData,
@@ -43,15 +49,23 @@ export async function setCompanyQualification(
     exclusionReasonNote: optional(formData.get("exclusionReasonNote")),
   });
 
+  const qualified =
+    parsed.qualified === "OFFEN"
+      ? null
+      : parsed.qualified === "QUALIFIZIERT"
+        ? true
+        : false;
+
   await setQualification(
     companyId,
-    parsed.qualified === "true",
+    qualified,
     parsed.exclusionReason,
     parsed.exclusionReasonNote,
   );
 
   revalidatePath(`/companies/${companyId}`);
   revalidatePath("/pipeline");
+  revalidatePath("/today");
 }
 
 const contactFieldsSchema = z.object({
