@@ -6,6 +6,19 @@ import { prisma } from "./client";
 const STALE_RUN_ERROR_MESSAGE =
   "Lauf abgebrochen: Prozess reagiert nicht mehr (Sperre nicht mehr gehalten).";
 
+// A freshly spawned worker (tsx transpile, module load, Prisma/pg connect)
+// needs real wall-clock time before it reaches its own acquireRunLock()
+// call - during that window isRunActive() legitimately reports "not held
+// yet" for a run that is not stale, just still starting. Without this
+// grace period, reconcileStaleRun() (called at the top of every new start
+// attempt, and on every /scraper page load) would flip that row to FAILED
+// out from under the still-booting, genuinely-working process - it later
+// overwrites that status for real once it finishes, but the row would
+// have shown a false "abgebrochen" message in the meantime. 30s is far
+// longer than any observed boot time and still short enough that a truly
+// crashed process surfaces as failed well within a normal page visit.
+const RECONCILE_GRACE_PERIOD_MS = 30_000;
+
 /**
  * Inserts a ScraperRun row with status=RUNNING (FR-009) - so a crashed run
  * is visible as "stuck in RUNNING", not silently missing (data-model.md).
@@ -79,6 +92,9 @@ export async function reconcileStaleRun(): Promise<ScraperRunModel | null> {
     orderBy: { startedAt: "desc" },
   });
   if (!latest || latest.status !== "RUNNING") return null;
+
+  const age = Date.now() - latest.startedAt.getTime();
+  if (age < RECONCILE_GRACE_PERIOD_MS) return null;
 
   if (await isRunActive()) return null;
 

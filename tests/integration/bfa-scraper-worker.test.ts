@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { BfaClient, JobDetails, JobSummary } from "../../src/server/bfa/client";
 import type { BfaConfig } from "../../src/server/bfa/config";
 import { prisma } from "../../src/server/db/client";
+import { startScraperRun } from "../../src/server/db/scraper-run";
 import { runScraperOnce } from "../../src/worker/bfa-scraper";
 import { resetDb } from "./helpers/reset-db";
 
@@ -282,5 +283,63 @@ describe("bfa-scraper worker", () => {
       where: { companyId: smallCompany.id },
     });
     expect(smallVacancies).toHaveLength(3);
+  });
+
+  it("reuses options.existingRunId instead of creating a second ScraperRun row", async () => {
+    const preCreated = await startScraperRun({ triggeredBy: "web-ui" });
+
+    const client: BfaClient = {
+      async searchJobs() {
+        return { stellenangebote: [summary({ refnr: "reuse" })], maxErgebnisse: 1 };
+      },
+      async getJobDetails(refnr) {
+        return details({ refnr });
+      },
+      async getEmployerLogo() {
+        return null;
+      },
+    };
+
+    const run = await runScraperOnce(client, config, {
+      existingRunId: preCreated.id,
+    });
+
+    expect(run.id).toBe(preCreated.id);
+    expect(run.status).toBe("SUCCESS");
+    const allRuns = await prisma.scraperRun.findMany();
+    expect(allRuns).toHaveLength(1);
+  });
+
+  it("still acquires and enforces its own advisory lock when options.existingRunId is given - reusing a pre-created row must not bypass concurrency protection", async () => {
+    const preCreated = await startScraperRun({ triggeredBy: "web-ui" });
+
+    const lockHolder = new Client({ connectionString: process.env.DATABASE_URL });
+    await lockHolder.connect();
+    await lockHolder.query("SELECT pg_try_advisory_lock($1)", [RUN_LOCK_KEY]);
+
+    try {
+      const client: BfaClient = {
+        async searchJobs() {
+          throw new Error("searchJobs should never be called while locked");
+        },
+        async getJobDetails() {
+          throw new Error("getJobDetails should never be called while locked");
+        },
+        async getEmployerLogo() {
+          return null;
+        },
+      };
+
+      const run = await runScraperOnce(client, config, {
+        existingRunId: preCreated.id,
+      });
+
+      expect(run.id).toBe(preCreated.id);
+      expect(run.status).toBe("FAILED");
+      expect(run.errorMessage).toBe("another run is already in progress");
+    } finally {
+      await lockHolder.query("SELECT pg_advisory_unlock($1)", [RUN_LOCK_KEY]);
+      await lockHolder.end();
+    }
   });
 });

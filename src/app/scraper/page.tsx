@@ -1,7 +1,6 @@
 import { PageHeader } from "@/components/page-header";
 import { ScraperRunStatusCard } from "@/components/scraper-run-status";
-import { Button } from "@/components/ui/button";
-import { isRunActive } from "@/server/bfa/import";
+import { ScraperStartButton } from "@/components/scraper-start-button";
 import {
   getLatestScraperRun,
   reconcileStaleRun,
@@ -25,7 +24,11 @@ export default async function ScraperPage() {
   await reconcileStaleRun();
 
   const latest = await getLatestScraperRun();
-  const active = latest?.status === "RUNNING" ? await isRunActive() : false;
+  // status=RUNNING is now written synchronously by startScraperRunAction
+  // before it returns, and reconcileStaleRun() above already corrected any
+  // row left over from a crashed process - so the row's own status is an
+  // accurate, immediate signal, no separate lock probe needed here.
+  const active = latest?.status === "RUNNING";
 
   return (
     <div className="flex flex-col gap-4">
@@ -33,9 +36,7 @@ export default async function ScraperPage() {
         title="Scraper"
         actions={
           <form action={handleStartScraperRun}>
-            <Button type="submit" disabled={active}>
-              Scraper starten
-            </Button>
+            <ScraperStartButton alreadyActive={active} />
           </form>
         }
       />

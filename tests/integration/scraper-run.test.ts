@@ -149,8 +149,24 @@ describe("scraper-run", () => {
       expect(stored?.status).toBe("RUNNING");
     });
 
-    it("flips a RUNNING row with no active lock-holder to FAILED with the fixed message, preserving counters/warnings", async () => {
+    it("is a no-op for a freshly-started RUNNING row even with no lock currently held - a spawned worker needs real boot time (module load, Prisma connect) before it reaches its own acquireRunLock() call, and that startup window must not be mistaken for a crash", async () => {
       const run = await startScraperRun({ wo: "Hamburg" });
+
+      const result = await reconcileStaleRun();
+
+      expect(result).toBeNull();
+      const stored = await prisma.scraperRun.findUniqueOrThrow({
+        where: { id: run.id },
+      });
+      expect(stored.status).toBe("RUNNING");
+    });
+
+    it("flips a RUNNING row with no active lock-holder to FAILED with the fixed message once it's past the startup grace period, preserving counters/warnings", async () => {
+      const run = await startScraperRun({ wo: "Hamburg" });
+      await prisma.scraperRun.update({
+        where: { id: run.id },
+        data: { startedAt: new Date(Date.now() - 60_000) },
+      });
 
       const result = await reconcileStaleRun();
 

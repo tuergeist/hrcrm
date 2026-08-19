@@ -67,9 +67,25 @@ async function fetchAllPostings(
  * processed (and written) before the next page is fetched, so a later
  * failure leaves earlier writes in place.
  */
+export type RunScraperOnceOptions = {
+  // Reuse an existing ScraperRun row (created synchronously by the web UI's
+  // trigger action, specs/005) instead of creating a new one - avoids a
+  // second, duplicate row for the same triggered run. Lock acquisition is
+  // NOT delegated to the caller even then - this process always acquires
+  // its own advisory lock (below, unchanged), so the lock's lifetime stays
+  // tied to the actual scraping process's lifetime rather than to the web
+  // request that triggered it. A prior design had the triggering Server
+  // Action acquire and hold the lock itself instead; that broke the moment
+  // the Next.js server process restarted mid-run (e.g. during a deploy) -
+  // Postgres releases a session-scoped advisory lock as soon as its
+  // connection drops, which would silently unprotect a still-running scrape.
+  existingRunId?: string;
+};
+
 export async function runScraperOnce(
   client: BfaClient,
   config: BfaConfig,
+  options?: RunScraperOnceOptions,
 ): Promise<ScraperRunModel> {
   const searchParams = {
     wo: config.searchRegion,
@@ -77,7 +93,9 @@ export async function runScraperOnce(
     size: PAGE_SIZE,
   };
 
-  const run = await startScraperRun(searchParams);
+  const run = options?.existingRunId
+    ? { id: options.existingRunId }
+    : await startScraperRun(searchParams);
 
   const warnings: string[] = [];
   let vacanciesFoundCount = 0;
@@ -228,7 +246,14 @@ async function main(): Promise<void> {
   const config = loadBfaConfig();
   const client = createBfaClient(config);
 
-  const run = await runScraperOnce(client, config);
+  // Set by the web UI's trigger action (specs/005) when it already created
+  // the ScraperRun row for immediate UI feedback - a plain CLI invocation
+  // (npm run scraper:bfa without it) is unaffected and creates its own row
+  // as before. Lock acquisition always happens here, in this process,
+  // either way.
+  const run = await runScraperOnce(client, config, {
+    existingRunId: process.env.SCRAPER_RUN_ID,
+  });
 
   console.log(
     `ScraperRun ${run.id}: status=${run.status} found=${run.vacanciesFoundCount} created=${run.companiesCreatedCount} autoExcluded=${run.autoExcludedCount} duplicatesSkipped=${run.duplicatesSkippedCount}`,
