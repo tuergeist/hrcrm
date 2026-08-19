@@ -2,8 +2,13 @@
 
 import { spawn } from "node:child_process";
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import { isRunActive } from "@/server/bfa/import";
 import { finishScraperRun, reconcileStaleRun, startScraperRun } from "@/server/db/scraper-run";
+
+const startScraperRunSchema = z.object({
+  searchRegion: z.string().trim().min(1, "Region darf nicht leer sein."),
+});
 
 /**
  * Triggers the existing BfA scraper worker as a detached, un-awaited child
@@ -29,22 +34,38 @@ import { finishScraperRun, reconcileStaleRun, startScraperRun } from "@/server/d
  * race for the one real advisory lock, so at most one of them ever writes
  * scraped data (FR-008 holds regardless), the other finishes immediately
  * with a "another run is already in progress" FAILED row.
+ *
+ * The region is per-run, not fixed to the container's BFA_SEARCH_REGION
+ * env var: it's read from the form, validated, then passed to the spawned
+ * child via an env override on that one spawn() call only - the running
+ * Next.js process's own process.env (and any other run's) is untouched.
  */
-export async function startScraperRunAction(): Promise<{
+export async function startScraperRunAction(formData: FormData): Promise<{
   started: boolean;
   message: string;
 }> {
+  const parsed = startScraperRunSchema.safeParse({
+    searchRegion: formData.get("searchRegion"),
+  });
+  if (!parsed.success) {
+    return {
+      started: false,
+      message: parsed.error.issues[0]?.message ?? "Ungültige Eingabe.",
+    };
+  }
+  const { searchRegion } = parsed.data;
+
   await reconcileStaleRun();
 
   if (await isRunActive()) {
     return { started: false, message: "Es läuft bereits ein Scraper-Lauf." };
   }
 
-  const run = await startScraperRun({ triggeredBy: "web-ui" });
+  const run = await startScraperRun({ triggeredBy: "web-ui", searchRegion });
 
   const child = spawn("npm", ["run", "scraper:bfa"], {
     cwd: process.cwd(),
-    env: { ...process.env, SCRAPER_RUN_ID: run.id },
+    env: { ...process.env, SCRAPER_RUN_ID: run.id, BFA_SEARCH_REGION: searchRegion },
     detached: true,
     stdio: "ignore",
   });

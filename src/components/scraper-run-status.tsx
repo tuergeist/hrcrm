@@ -8,6 +8,18 @@ type Props = {
   active: boolean;
 };
 
+function extractSearchRegion(searchParams: unknown): string | null {
+  if (
+    searchParams &&
+    typeof searchParams === "object" &&
+    "searchRegion" in searchParams &&
+    typeof (searchParams as { searchRegion: unknown }).searchRegion === "string"
+  ) {
+    return (searchParams as { searchRegion: string }).searchRegion;
+  }
+  return null;
+}
+
 /**
  * Presentational status/result card for /scraper (specs/005 US3): four
  * states - running, success (with counts), failed (with errorMessage), and
@@ -24,6 +36,8 @@ export function ScraperRunStatusCard({ run, active }: Props) {
     );
   }
 
+  const region = extractSearchRegion(run.searchParams);
+
   if (active) {
     return (
       <Card>
@@ -35,6 +49,7 @@ export function ScraperRunStatusCard({ run, active }: Props) {
         </CardHeader>
         <CardContent className="text-sm text-muted-foreground">
           Gestartet am {run.startedAt.toLocaleString("de-DE")}
+          {region && <> · Region: {region}</>}
         </CardContent>
       </Card>
     );
@@ -47,6 +62,11 @@ export function ScraperRunStatusCard({ run, active }: Props) {
           <CardTitle className="flex items-center gap-2 text-base">
             <Badge variant="destructive">fehlgeschlagen</Badge>
             Letzter Lauf
+            {region && (
+              <span className="font-normal text-muted-foreground">
+                · Region: {region}
+              </span>
+            )}
           </CardTitle>
         </CardHeader>
         <CardContent className="text-sm">
@@ -62,6 +82,11 @@ export function ScraperRunStatusCard({ run, active }: Props) {
         <CardTitle className="flex items-center gap-2 text-base">
           <Badge variant="outline">fertig</Badge>
           Letzter Lauf
+          {region && (
+            <span className="font-normal text-muted-foreground">
+              · Region: {region}
+            </span>
+          )}
         </CardTitle>
       </CardHeader>
       <CardContent>
