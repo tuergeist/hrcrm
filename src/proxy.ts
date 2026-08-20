@@ -25,6 +25,11 @@ function withPathname(request: NextRequest, pathname: string) {
 export default async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
 
+  // The only route outside the gate: a k8s probe can't log in.
+  if (pathname === "/api/health") {
+    return NextResponse.next();
+  }
+
   const token = request.cookies.get(SESSION_COOKIE)?.value;
   const authenticated = await verifySessionToken(
     token,

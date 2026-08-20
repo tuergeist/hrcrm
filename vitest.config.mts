@@ -7,7 +7,15 @@ import { defineConfig } from "vitest/config";
 // docker-compose.yml always sets DATABASE_URL to the dev "hrcrm" database
 // for the app container, and that must NOT leak into the test run (it
 // would make every afterEach's resetDb() truncate the real dev database).
-const testEnv = parse(readFileSync(".env.test"));
+const testEnv = {
+  ...parse(readFileSync(".env.test")),
+  // CI has no compose network, so `db:5432` doesn't resolve there. An
+  // explicit opt-in variable overrides the file without reintroducing the
+  // "whatever is in process.env wins" behaviour ruled out above.
+  ...(process.env.TEST_DATABASE_URL
+    ? { DATABASE_URL: process.env.TEST_DATABASE_URL }
+    : {}),
+};
 
 export default defineConfig({
   test: {
