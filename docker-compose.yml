@@ -28,6 +28,10 @@ services:
       BFA_API_KEY: jobboerse-jobsuche
       BFA_SEARCH_REGION: Hamburg
       BFA_REQUEST_DELAY_MS: "200"
+      # Shared password for the whole app. Local dev values - set both to
+      # something else before this is reachable from the internet.
+      APP_PASSWORD: "${APP_PASSWORD:-hrcrm-dev}"
+      AUTH_SECRET: "${AUTH_SECRET:-dev-only-secret-change-me-before-deploy}"
     ports:
       - "3000:3000"
       - "5555:5555" # prisma studio (docker compose exec app npx prisma studio)

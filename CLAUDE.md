@@ -8,6 +8,8 @@ Next.js scaffold with shadcn/ui is set up (App Router, TypeScript, Tailwind v4).
 
 The BfA job scraper (`specs/002-bfa-scraper`) is implemented as a standalone worker script — see "BfA job scraper" below. One more Prisma model (`ScraperRun`) and a unique index on `Vacancy.listingUrl` were added for it.
 
+Authentication is a single shared password (`src/lib/auth.ts`, `src/proxy.ts`) — see "Login" below.
+
 The Web-App CRM-Kern (`specs/003-web-app-crm-kern`) is implemented: six routes (`/pipeline`, `/companies/new`, `/companies/[id]`, `/follow-ups`, `/dashboard`, `/companies/closed`) under `src/app/`, each a Server Component reading `src/server/db/*` directly, with `"use server"` Server Action files (`actions.ts`) alongside for every mutation — see "UI layer pattern" below. No auth/login (out of scope).
 
 `Closure.deletionDate`'s retention period (`DELETION_RETENTION_MONTHS` in `src/server/db/deletion-policy.ts`) is a placeholder pending Löschkonzept sign-off (research.md §9) — update that one constant once confirmed.
@@ -61,6 +63,16 @@ Custom-built, not Odoo — Odoo exists in this org only for the website and is n
 ## UI layer pattern (implemented, `specs/003-web-app-crm-kern`)
 
 Every route under `src/app/` is a Server Component: an `async function Page()` that calls `src/server/db/*` functions directly (no fetch, no client-side data layer). Every mutation is a colocated `"use server"` Server Action in that route's `actions.ts`, validated with `zod`, thin over one or two `src/server/db` functions, ending in `revalidatePath(...)` (and `redirect(...)` where applicable) — never a raw Prisma write for anything the service layer (`company.ts`/`outreach-sequence.ts`/`contact.ts`/etc.) already governs. Forms are plain `<form action={serverAction}>`, no `react-hook-form`; enum pickers use shadcn's `select`; a name/companyId/sequenceId beyond `FormData` is passed via `serverAction.bind(null, id, ...)`. No client-side data-fetching library (SWR/React Query), no drag-and-drop (pipeline stage changes only happen through the actions above, FR-016). TDD scope for this layer is `src/server/db/*` only — Server Actions and components are not independently unit-tested (`specs/003-web-app-crm-kern/research.md` §5).
+
+## Login (implemented)
+
+One password for the whole app, no user accounts — the point is that the app can be reachable from the internet at all, not to tell users apart.
+
+- **Env, both required**: `APP_PASSWORD` (the shared password) and `AUTH_SECRET` (signs the session cookie, e.g. `openssl rand -base64 32`). An unset `AUTH_SECRET` locks everyone out rather than letting everyone in — `verifySessionToken` returns false without one.
+- **Gate**: `src/proxy.ts` (Next 16's renamed middleware) runs before every request except `_next/static`, `_next/image` and the favicon. Server Actions POST to their own page's path, so they pass through the same gate. Unauthenticated requests redirect to `/login?next=<path>`.
+- **Session**: `<expiry epoch seconds>.<HMAC-SHA256 of it>` in an httpOnly, SameSite=Lax cookie (`hrcrm_session`), 30 days, `secure` in production. Built on Web Crypto, not `node:crypto`, so the same code runs in the Edge proxy and in the Server Action that issues it.
+- **Login/logout**: `src/app/login/` (`logIn` returns a form-state error, `logOut` deletes the cookie). A wrong password waits ~700 ms; there is no attempt counter — a single-instance app has nowhere to keep one, so put rate limiting in the reverse proxy if this gets exposed broadly.
+- The root layout leaves the nav off `/login` using an `x-pathname` request header the proxy sets.
 
 ## BfA job scraper (implemented)
 
