@@ -8,7 +8,20 @@ import { finishScraperRun, reconcileStaleRun, startScraperRun } from "@/server/d
 
 const startScraperRunSchema = z.object({
   searchRegion: z.string().trim().min(1, "Region darf nicht leer sein."),
+  searchRadiusKm: z
+    .union([z.coerce.number().int().positive(), z.literal("")])
+    .optional()
+    .transform((v) => (typeof v === "number" ? v : null)),
+  excludeStaffingAgencies: z.boolean(),
+  onlyRegularJobs: z.boolean(),
+  workingTime: z.enum(["ANY", "VOLLZEIT", "TEILZEIT"]).default("ANY"),
+  minAgeDays: z.coerce.number().int().positive(),
 });
+
+/** An unchecked checkbox isn't in the FormData at all. */
+function checked(value: FormDataEntryValue | null): boolean {
+  return value != null;
+}
 
 /**
  * Triggers the existing BfA scraper worker as a detached, un-awaited child
@@ -35,10 +48,10 @@ const startScraperRunSchema = z.object({
  * scraped data (FR-008 holds regardless), the other finishes immediately
  * with a "another run is already in progress" FAILED row.
  *
- * The region is per-run, not fixed to the container's BFA_SEARCH_REGION
- * env var: it's read from the form, validated, then passed to the spawned
- * child via an env override on that one spawn() call only - the running
- * Next.js process's own process.env (and any other run's) is untouched.
+ * The search filters are per-run, not fixed to the container's env vars:
+ * they're read from the form, validated, then passed to the spawned child
+ * via env overrides on that one spawn() call only - the running Next.js
+ * process's own process.env (and any other run's) is untouched.
  */
 export async function startScraperRunAction(formData: FormData): Promise<{
   started: boolean;
@@ -46,6 +59,11 @@ export async function startScraperRunAction(formData: FormData): Promise<{
 }> {
   const parsed = startScraperRunSchema.safeParse({
     searchRegion: formData.get("searchRegion"),
+    searchRadiusKm: formData.get("searchRadiusKm") ?? "",
+    excludeStaffingAgencies: checked(formData.get("excludeStaffingAgencies")),
+    onlyRegularJobs: checked(formData.get("onlyRegularJobs")),
+    workingTime: formData.get("workingTime") ?? "ANY",
+    minAgeDays: formData.get("minAgeDays"),
   });
   if (!parsed.success) {
     return {
@@ -53,7 +71,14 @@ export async function startScraperRunAction(formData: FormData): Promise<{
       message: parsed.error.issues[0]?.message ?? "Ungültige Eingabe.",
     };
   }
-  const { searchRegion } = parsed.data;
+  const {
+    searchRegion,
+    searchRadiusKm,
+    excludeStaffingAgencies,
+    onlyRegularJobs,
+    workingTime,
+    minAgeDays,
+  } = parsed.data;
 
   await reconcileStaleRun();
 
@@ -61,11 +86,31 @@ export async function startScraperRunAction(formData: FormData): Promise<{
     return { started: false, message: "Es läuft bereits ein Scraper-Lauf." };
   }
 
-  const run = await startScraperRun({ triggeredBy: "web-ui", searchRegion });
+  const run = await startScraperRun({
+    triggeredBy: "web-ui",
+    searchRegion,
+    searchRadiusKm,
+    excludeStaffingAgencies,
+    onlyRegularJobs,
+    workingTime,
+    minAgeDays,
+  });
 
+  // Every filter is per-run, passed as an env override on this one spawn()
+  // call - the running Next.js process's own process.env is untouched, and
+  // a CLI-triggered run keeps using the container's env vars.
   const child = spawn("npm", ["run", "scraper:bfa"], {
     cwd: process.cwd(),
-    env: { ...process.env, SCRAPER_RUN_ID: run.id, BFA_SEARCH_REGION: searchRegion },
+    env: {
+      ...process.env,
+      SCRAPER_RUN_ID: run.id,
+      BFA_SEARCH_REGION: searchRegion,
+      BFA_SEARCH_RADIUS_KM: searchRadiusKm != null ? String(searchRadiusKm) : "",
+      BFA_EXCLUDE_STAFFING: String(excludeStaffingAgencies),
+      BFA_ONLY_REGULAR_JOBS: String(onlyRegularJobs),
+      BFA_WORKING_TIME: workingTime,
+      BFA_MIN_AGE_DAYS: String(minAgeDays),
+    },
     detached: true,
     stdio: "ignore",
   });
