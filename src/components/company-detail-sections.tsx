@@ -1,6 +1,8 @@
 import type { CompanyDetail } from "@/server/db/company";
 import { STAGE_COLORS, STAGE_LABELS } from "@/lib/pipeline-stage";
 import type { NextActionId } from "@/lib/next-action";
+import { NextStepBanner, SectionHint } from "@/components/next-step-banner";
+import { ConnectionRequestForm } from "@/components/connection-request-form";
 import { cn } from "@/lib/utils";
 import {
   Card,
@@ -75,9 +77,11 @@ function highlightCardClass(highlighted: boolean): string {
 
 export function CompanySection({
   company,
+  nextAction,
   highlighted = false,
 }: {
   company: CompanyDetail;
+  nextAction: NextActionId;
   highlighted?: boolean;
 }) {
   return (
@@ -86,6 +90,7 @@ export function CompanySection({
         <CardTitle>Firma</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-1 text-sm">
+        {highlighted && <SectionHint nextAction={nextAction} />}
         <div className="font-medium">{company.name}</div>
         <div className="text-muted-foreground">{company.location}</div>
         {company.website && (
@@ -292,9 +297,11 @@ function ContactEditForm({
 
 export function ContactSection({
   company,
+  nextAction,
   highlighted = false,
 }: {
   company: CompanyDetail;
+  nextAction: NextActionId;
   highlighted?: boolean;
 }) {
   return (
@@ -303,6 +310,7 @@ export function ContactSection({
         <CardTitle>Kontakte</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-3 text-sm">
+        {highlighted && <SectionHint nextAction={nextAction} />}
         {company.contacts.length === 0 && (
           <div className="text-muted-foreground">kein Ansprechpartner</div>
         )}
@@ -377,15 +385,24 @@ export function ContactSection({
 
 export function ConnectionRequestSection({
   company,
+  nextAction,
   highlighted = false,
 }: {
   company: CompanyDetail;
+  nextAction: NextActionId;
   highlighted?: boolean;
 }) {
   const { activeSequence } = company;
   if (!activeSequence) return null;
 
   const cr = activeSequence.connectionRequest;
+  const activeContact = company.contacts.find((c) => c.isActive) ?? null;
+  // The longest-running posting is the hook the workflow is built on
+  // (readme.md §1: "Anzeige > 45 Tage"), so that's the one the draft cites.
+  const oldestVacancy = [...company.vacancies].sort(
+    (a, b) =>
+      new Date(a.onlineSince).getTime() - new Date(b.onlineSince).getTime(),
+  )[0];
 
   return (
     <Card className={cn(highlightCardClass(highlighted))}>
@@ -393,41 +410,26 @@ export function ConnectionRequestSection({
         <CardTitle>Vernetzungsanfrage</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-3 text-sm">
+        {highlighted && <SectionHint nextAction={nextAction} />}
         {!cr && activeSequence.currentStage === "RECHERCHIERT" && (
           highlighted ? (
-            <form
+            <ConnectionRequestForm
               action={sendConnectionRequest.bind(
                 null,
                 company.id,
                 activeSequence.id,
               )}
-              className="flex flex-col gap-2"
-            >
-              <Label htmlFor="requestedAt">Gesendet am</Label>
-              <Input
-                id="requestedAt"
-                name="requestedAt"
-                type="date"
-                defaultValue={todayIso()}
-                required
-              />
-              <Label htmlFor="channel">Kanal</Label>
-              <Select name="channel" defaultValue="LINKEDIN">
-                <SelectTrigger id="channel" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {CHANNEL_OPTIONS.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Button type="submit" size="sm" className="self-start">
-                Vernetzungsanfrage senden
-              </Button>
-            </form>
+              todayIso={todayIso()}
+              companyName={company.name}
+              contactName={activeContact?.name ?? null}
+              contactLinkedInUrl={activeContact?.linkedinUrl ?? null}
+              vacancyTitle={oldestVacancy?.title ?? null}
+              vacancyOnlineSince={
+                oldestVacancy
+                  ? new Date(oldestVacancy.onlineSince).toISOString()
+                  : null
+              }
+            />
           ) : (
             <div className="text-muted-foreground">
               noch keine Anfrage gesendet
@@ -475,9 +477,11 @@ export function ConnectionRequestSection({
 
 export function VideoSection({
   company,
+  nextAction,
   highlighted = false,
 }: {
   company: CompanyDetail;
+  nextAction: NextActionId;
   highlighted?: boolean;
 }) {
   const { activeSequence } = company;
@@ -499,6 +503,7 @@ export function VideoSection({
         <CardTitle>Video</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-3 text-sm">
+        {highlighted && <SectionHint nextAction={nextAction} />}
         {canSendVideo && (
           <form
             action={sendVideo.bind(null, company.id, activeSequence.id)}
@@ -627,9 +632,11 @@ export function VideoSection({
 
 export function ClosureSection({
   company,
+  nextAction,
   highlighted = false,
 }: {
   company: CompanyDetail;
+  nextAction: NextActionId;
   highlighted?: boolean;
 }) {
   const { activeSequence } = company;
@@ -641,6 +648,7 @@ export function ClosureSection({
           <CardTitle>Abschluss</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-3 text-sm">
+          {highlighted && <SectionHint nextAction={nextAction} />}
           <div className="text-muted-foreground">keine aktive Sequenz</div>
           <form action={reopenCompany.bind(null, company.id)}>
             <Button type="submit" size="sm" variant="outline">
@@ -658,6 +666,7 @@ export function ClosureSection({
         <CardTitle>Abschluss</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-3 text-sm">
+        {highlighted && <SectionHint nextAction={nextAction} />}
         <details open={highlighted}>
           <summary className="cursor-pointer font-medium">
             Abschluss erfassen
@@ -813,29 +822,37 @@ export function CompanyDetailSections({
   nextAction: NextActionId;
 }) {
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-      <CompanySection
-        company={company}
-        highlighted={isCompanyHighlighted(nextAction)}
-      />
-      <VacancySection company={company} />
-      <ContactSection
-        company={company}
-        highlighted={isContactHighlighted(nextAction)}
-      />
-      <ConnectionRequestSection
-        company={company}
-        highlighted={isConnectionRequestHighlighted(nextAction)}
-      />
-      <VideoSection
-        company={company}
-        highlighted={isVideoHighlighted(nextAction)}
-      />
-      <ClosureSection
-        company={company}
-        highlighted={isClosureHighlighted(nextAction)}
-      />
-      <StageHistorySection company={company} />
+    <div className="flex flex-col gap-4">
+      <NextStepBanner nextAction={nextAction} />
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <CompanySection
+          company={company}
+          nextAction={nextAction}
+          highlighted={isCompanyHighlighted(nextAction)}
+        />
+        <VacancySection company={company} />
+        <ContactSection
+          company={company}
+          nextAction={nextAction}
+          highlighted={isContactHighlighted(nextAction)}
+        />
+        <ConnectionRequestSection
+          company={company}
+          nextAction={nextAction}
+          highlighted={isConnectionRequestHighlighted(nextAction)}
+        />
+        <VideoSection
+          company={company}
+          nextAction={nextAction}
+          highlighted={isVideoHighlighted(nextAction)}
+        />
+        <ClosureSection
+          company={company}
+          nextAction={nextAction}
+          highlighted={isClosureHighlighted(nextAction)}
+        />
+        <StageHistorySection company={company} />
+      </div>
     </div>
   );
 }
