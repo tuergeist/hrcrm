@@ -57,11 +57,10 @@ describe("buildOutreachMessage — LinkedIn", () => {
     expect(body.trimEnd().endsWith(`Viele Grüße, ${SENDER_NAME}`)).toBe(true);
   });
 
-  it("reports the LinkedIn note limit and no consent warning", () => {
+  it("reports the LinkedIn note limit and has no subject", () => {
     const message = buildOutreachMessage(base);
     expect(message.limit).toBe(LINKEDIN_NOTE_LIMIT);
     expect(message.subject).toBeNull();
-    expect(message.consentWarning).toBe(false);
   });
 
   it("stays within the note limit even for long names and titles", () => {
@@ -81,6 +80,17 @@ describe("buildOutreachMessage — LinkedIn", () => {
   });
 });
 
+describe("buildOutreachMessage — no legal boilerplate", () => {
+  // The drafts are what one person writes to another. Compliance wording
+  // is not the CRM's job and reads as filler in a first message.
+  it.each(["LINKEDIN", "EMAIL"] as const)("keeps %s free of it", (channel) => {
+    const { subject, body } = buildOutreachMessage({ ...base, channel });
+    for (const text of [subject ?? "", body]) {
+      expect(text).not.toMatch(/DSGVO|UWG|§|Einwilligung|Datenschutz/);
+    }
+  });
+});
+
 describe("buildOutreachMessage — E-Mail", () => {
   const email: OutreachMessageInput = { ...base, channel: "EMAIL" };
 
@@ -95,13 +105,7 @@ describe("buildOutreachMessage — E-Mail", () => {
     expect(message.subject).toContain("Muster GmbH");
   });
 
-  it("flags the consent requirement and has no length limit", () => {
-    const message = buildOutreachMessage(email);
-    expect(message.consentWarning).toBe(true);
-    expect(message.limit).toBeNull();
-  });
-
-  it("carries the Art. 14 DSGVO notice", () => {
-    expect(buildOutreachMessage(email).body).toContain("Art. 14 DSGVO");
+  it("has no length limit", () => {
+    expect(buildOutreachMessage(email).limit).toBeNull();
   });
 });

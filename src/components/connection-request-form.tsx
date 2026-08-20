@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Copy, ExternalLink, Sparkles, TriangleAlert } from "lucide-react";
+import { Check, Copy, ExternalLink, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -59,6 +59,7 @@ export function ConnectionRequestForm({
 }: Props) {
   const [channel, setChannel] = useState<OutreachChannel>("LINKEDIN");
   const [draft, setDraft] = useState<OutreachMessage | null>(null);
+  const [draftChannel, setDraftChannel] = useState<OutreachChannel | null>(null);
   // The unedited text of the current draft - lets a channel switch refresh
   // a draft the operator hasn't touched without discarding one they have.
   const [pristine, setPristine] = useState<string | null>(null);
@@ -71,6 +72,7 @@ export function ConnectionRequestForm({
       vacancyTitle,
     });
     setDraft(message);
+    setDraftChannel(forChannel);
     setPristine(message.body);
   }
 
@@ -80,23 +82,12 @@ export function ConnectionRequestForm({
   }
 
   const edited = draft != null && draft.body !== pristine;
-  const staleForChannel =
-    draft != null && draft.consentWarning !== (channel === "EMAIL");
+  const staleForChannel = draft != null && draftChannel !== channel;
   const overLimit =
     draft?.limit != null && draft.body.length > draft.limit;
 
   return (
     <div className="flex flex-col gap-3">
-      {channel === "EMAIL" && (
-        <div className="flex items-start gap-2 rounded-md border border-destructive/40 px-3 py-2 text-destructive">
-          <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-          <span>
-            Kalt-Mail ist nur mit vorliegender Einwilligung zulässig (§ 7 UWG).
-            Ohne Einwilligung geht der Erstkontakt über LinkedIn.
-          </span>
-        </div>
-      )}
-
       <form action={action} className="flex flex-col gap-3">
         <ChannelPicker
           value={channel}

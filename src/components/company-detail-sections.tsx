@@ -3,6 +3,7 @@ import { STAGE_COLORS, STAGE_LABELS } from "@/lib/pipeline-stage";
 import type { NextActionId } from "@/lib/next-action";
 import { NextStepBanner, SectionHint } from "@/components/next-step-banner";
 import { ConnectionRequestForm } from "@/components/connection-request-form";
+import { AcceptConnectionDialog } from "@/components/accept-connection-dialog";
 import { cn } from "@/lib/utils";
 import {
   Card,
@@ -440,26 +441,16 @@ export function ConnectionRequestSection({
             {cr.acceptedAt ? (
               <div>angenommen am {formatDate(cr.acceptedAt)}</div>
             ) : activeSequence.currentStage === "ANGEFRAGT" && highlighted ? (
-              <form
+              <AcceptConnectionDialog
                 action={acceptConnectionRequest.bind(
                   null,
                   company.id,
                   activeSequence.id,
                 )}
-                className="flex flex-col gap-2"
-              >
-                <Label htmlFor="acceptedAt">Angenommen am</Label>
-                <Input
-                  id="acceptedAt"
-                  name="acceptedAt"
-                  type="date"
-                  defaultValue={todayIso()}
-                  required
-                />
-                <Button type="submit" size="sm" className="self-start">
-                  Annahme erfassen
-                </Button>
-              </form>
+                todayIso={todayIso()}
+                contactName={activeContact?.name ?? null}
+                channel={cr.channel}
+              />
             ) : (
               <div className="text-muted-foreground">noch nicht angenommen</div>
             )}

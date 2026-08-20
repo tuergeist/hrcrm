@@ -113,7 +113,7 @@ export const NEXT_ACTION_GUIDE: Record<NextActionId, NextActionGuide> = {
     what: "Erstkontakt herstellen — mit Notiz, ohne Pitch.",
     when: "Dienstag/Mittwoch",
     how: [
-      "Kanal wählen. LinkedIn ist der Standard; Kalt-Mail braucht eine Einwilligung (§ 7 UWG).",
+      "Kanal wählen. Erstkontakt läuft über LinkedIn.",
       "„Vorschlag erstellen“, Text prüfen und anpassen — er nimmt die Anzeige auf, verkauft aber nichts.",
       "Text kopieren, in LinkedIn als Notiz zur Anfrage einfügen und abschicken.",
       "Hier das Datum erfassen und speichern — die Firma wechselt auf „Angefragt“.",

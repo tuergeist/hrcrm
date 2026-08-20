@@ -25,8 +25,6 @@ export type OutreachMessage = {
   body: string;
   /** Character cap the UI counts against; `null` when unlimited. */
   limit: number | null;
-  /** True where sending needs prior consent (§ 7 UWG) - cold e-mail. */
-  consentWarning: boolean;
 };
 
 const ACADEMIC_TITLES = /^(dr|prof|dipl|-ing|ing|mag|med)\.?$/i;
@@ -133,8 +131,7 @@ function emailSubject(input: OutreachMessageInput): string {
 
 /**
  * E-Mail draft. Same voice as the note, but it may say why it's worth a
- * reply, and it carries the Art. 14 DSGVO notice due at first contact
- * (readme.md "Rahmen").
+ * reply - the connection is already there.
  */
 function emailBody(input: OutreachMessageInput): string {
   return [
@@ -145,8 +142,6 @@ function emailBody(input: OutreachMessageInput): string {
     "An eurer Anzeige ist mir eine Sache aufgefallen, die euch vermutlich Bewerbungen kostet. Ich kann das in 90 Sekunden per Video zeigen — sagt einfach Bescheid.",
     "",
     SIGN_OFF,
-    "",
-    "Eure Kontaktdaten stammen aus der öffentlichen Stellenanzeige. Infos nach Art. 14 DSGVO: [Link zur Datenschutzinformation]",
   ].join("\n");
 }
 
@@ -158,7 +153,6 @@ export function buildOutreachMessage(
       subject: emailSubject(input),
       body: emailBody(input),
       limit: null,
-      consentWarning: true,
     };
   }
 
@@ -166,6 +160,5 @@ export function buildOutreachMessage(
     subject: null,
     body: linkedInNote(input),
     limit: LINKEDIN_NOTE_LIMIT,
-    consentWarning: false,
   };
 }
