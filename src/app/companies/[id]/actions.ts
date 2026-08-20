@@ -14,6 +14,7 @@ import {
   scheduleAppointmentAndAdvanceToAngebot,
   setActiveContact,
   startOutreachSequence,
+  undoLastStep,
 } from "@/server/db/outreach-sequence";
 import {
   recordConnectionRequestAccepted,
@@ -296,4 +297,22 @@ export async function reopenCompany(companyId: string): Promise<void> {
   revalidatePath(`/companies/${companyId}`);
   revalidatePath("/pipeline");
   revalidatePath("/companies/closed");
+}
+
+/**
+ * Takes back the most recently recorded step of the sequence. Every step is
+ * one click away from being recorded, so it has to be one click away from
+ * being un-recorded - a misclick on "Annahme erfassen" would otherwise be
+ * permanent and count toward the Annahmequote.
+ */
+export async function undoLastSequenceStep(
+  companyId: string,
+  sequenceId: string,
+): Promise<void> {
+  await undoLastStep(sequenceId);
+
+  revalidatePath(`/companies/${companyId}`);
+  revalidatePath("/pipeline");
+  revalidatePath("/follow-ups");
+  revalidatePath("/today");
 }

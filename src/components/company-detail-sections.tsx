@@ -1,6 +1,7 @@
 import type { CompanyDetail } from "@/server/db/company";
 import { STAGE_COLORS, STAGE_LABELS } from "@/lib/pipeline-stage";
 import type { NextActionId } from "@/lib/next-action";
+import { determineUndoableStep } from "@/lib/undo-step";
 import { NextStepBanner, SectionHint } from "@/components/next-step-banner";
 import { ConnectionRequestForm } from "@/components/connection-request-form";
 import { AcceptConnectionDialog } from "@/components/accept-connection-dialog";
@@ -38,6 +39,7 @@ import {
   sendVideo,
   setActiveContactAction,
   setCompanyQualification,
+  undoLastSequenceStep,
   updateContact,
 } from "@/app/companies/[id]/actions";
 
@@ -769,9 +771,33 @@ export function CompanyDetailSections({
   company: CompanyDetail;
   nextAction: NextActionId;
 }) {
+  const { activeSequence } = company;
+  const undoableStep = activeSequence
+    ? determineUndoableStep({
+        isActive: activeSequence.isActive,
+        hasClosure: activeSequence.closure != null,
+        hasResponse: activeSequence.respondedAt != null,
+        followUpCount: activeSequence.followUps.length,
+        video: activeSequence.videoEvent
+          ? { viewed: activeSequence.videoEvent.viewed }
+          : null,
+        connectionRequest: activeSequence.connectionRequest
+          ? { accepted: activeSequence.connectionRequest.acceptedAt != null }
+          : null,
+      })
+    : null;
+
   return (
     <div className="flex flex-col gap-4">
-      <NextStepBanner nextAction={nextAction} />
+      <NextStepBanner
+        nextAction={nextAction}
+        undoableStep={undoableStep}
+        undoAction={
+          activeSequence
+            ? undoLastSequenceStep.bind(null, company.id, activeSequence.id)
+            : undefined
+        }
+      />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <CompanySection
           company={company}

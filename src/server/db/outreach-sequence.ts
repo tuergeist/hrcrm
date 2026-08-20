@@ -9,6 +9,10 @@ import type { ContactModel } from "../../generated/prisma/models/Contact";
 import type { OutreachSequenceModel } from "../../generated/prisma/models/OutreachSequence";
 import { addMonths, computeDeletionDate } from "./deletion-policy";
 import { prisma } from "./client";
+import {
+  determineUndoableStep,
+  type UndoableStep,
+} from "../../lib/undo-step";
 
 /**
  * One card on the pipeline board (contracts/server-actions.md `/pipeline`).
@@ -339,4 +343,115 @@ export async function getActivePipelineBoard(): Promise<
   }
 
   return board;
+}
+
+/**
+ * Steps the pipeline back one change: deletes the newest
+ * PipelineStageChange row and restores `currentStage` from the one before
+ * it. Used only by {@link undoLastStep} - a mis-recorded step is a data
+ * entry error, not a business event, so it leaves no trace in the history
+ * (and, more concretely, must not count toward Annahmequote or View Rate).
+ */
+async function revertLastStageChange(sequenceId: string): Promise<void> {
+  const changes = await prisma.pipelineStageChange.findMany({
+    where: { sequenceId },
+    // cuid ids are time-ordered, which breaks ties on the day-precision
+    // dates the UI writes.
+    orderBy: [{ changedAt: "desc" }, { id: "desc" }],
+    take: 2,
+  });
+
+  const [latest, previous] = changes;
+  if (!latest) return;
+
+  await prisma.$transaction([
+    prisma.pipelineStageChange.delete({ where: { id: latest.id } }),
+    prisma.outreachSequence.update({
+      where: { id: sequenceId },
+      data: { currentStage: previous?.stage ?? "RECHERCHIERT" },
+    }),
+  ]);
+}
+
+/**
+ * Takes back the most recently recorded step of a sequence (FR-006-FR-010
+ * in reverse) and returns which one it was, or `null` when there is nothing
+ * to take back. See `src/lib/undo-step.ts` for the rule deciding that.
+ *
+ * Each branch is the plain inverse of the function that recorded the step:
+ * remove the row that was written, then step the pipeline back.
+ */
+export async function undoLastStep(
+  sequenceId: string,
+): Promise<UndoableStep | null> {
+  const sequence = await prisma.outreachSequence.findUnique({
+    where: { id: sequenceId },
+    include: {
+      connectionRequest: true,
+      videoEvent: true,
+      closure: true,
+      followUps: { orderBy: [{ sentAt: "desc" }, { id: "desc" }], take: 1 },
+    },
+  });
+  if (!sequence) {
+    throw new Error(`undoLastStep: sequence ${sequenceId} not found`);
+  }
+
+  const step = determineUndoableStep({
+    isActive: sequence.isActive,
+    hasClosure: sequence.closure != null,
+    hasResponse: sequence.respondedAt != null,
+    followUpCount: sequence.followUps.length,
+    video: sequence.videoEvent
+      ? { viewed: sequence.videoEvent.viewed }
+      : null,
+    connectionRequest: sequence.connectionRequest
+      ? { accepted: sequence.connectionRequest.acceptedAt != null }
+      : null,
+  });
+  if (!step) return null;
+
+  switch (step) {
+    case "RESPONSE":
+      await prisma.outreachSequence.update({
+        where: { id: sequenceId },
+        data: { respondedAt: null, respondedVia: null },
+      });
+      await revertLastStageChange(sequenceId);
+      break;
+
+    case "FOLLOW_UP":
+      // `followUps` is capped at one row above: the newest.
+      await prisma.followUp.delete({
+        where: { id: sequence.followUps[0].id },
+      });
+      break;
+
+    case "VIDEO_VIEWED":
+      await prisma.videoEvent.update({
+        where: { sequenceId },
+        data: { viewed: false, viewDurationSeconds: null },
+      });
+      break;
+
+    case "VIDEO_SENT":
+      await prisma.videoEvent.delete({ where: { sequenceId } });
+      await revertLastStageChange(sequenceId);
+      break;
+
+    case "CONNECTION_REQUEST_ACCEPTED":
+      await prisma.connectionRequest.update({
+        where: { sequenceId },
+        data: { acceptedAt: null },
+      });
+      await revertLastStageChange(sequenceId);
+      break;
+
+    case "CONNECTION_REQUEST_SENT":
+      await prisma.connectionRequest.delete({ where: { sequenceId } });
+      await revertLastStageChange(sequenceId);
+      break;
+  }
+
+  return step;
 }
