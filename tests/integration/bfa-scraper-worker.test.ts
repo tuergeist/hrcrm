@@ -14,6 +14,11 @@ const config: BfaConfig = {
   apiKey: "test-key",
   searchRegion: "Hamburg",
   requestDelayMs: 0,
+  searchRadiusKm: null,
+  excludeStaffingAgencies: false,
+  onlyRegularJobs: false,
+  workingTime: "ANY",
+  minAgeDays: 45,
 };
 
 function daysAgo(n: number): string {

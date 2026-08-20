@@ -1,19 +1,19 @@
-const FORTY_FIVE_DAYS_MS = 45 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const DEFAULT_MIN_AGE_DAYS = 45;
 
-export type AgeCheckResult =
-  | "OLDER_THAN_45_DAYS"
-  | "NOT_OLDER_THAN_45_DAYS"
-  | "UNDETERMINED";
+export type AgeCheckResult = "OLD_ENOUGH" | "TOO_RECENT" | "UNDETERMINED";
 
 /**
- * Client-side age filter (research.md §3 - the BfA API has no server-side
- * "published more than N days ago" parameter). Returns an explicit
- * UNDETERMINED (not a hard false) when the date is missing/unparseable, so
- * the caller can still import the vacancy per Story 1 Acceptance #2.
+ * Client-side age filter (research.md §3 - the BfA API only has
+ * `veroeffentlichtseit`, "published within the last N days", which is the
+ * opposite direction). Returns an explicit UNDETERMINED (not a hard false)
+ * when the date is missing/unparseable, so the caller can still import the
+ * vacancy per Story 1 Acceptance #2.
  */
 export function checkAge(
   ersteVeroeffentlichungsdatum: string | null | undefined,
   today: Date = new Date(),
+  minAgeDays: number = DEFAULT_MIN_AGE_DAYS,
 ): AgeCheckResult {
   if (!ersteVeroeffentlichungsdatum) {
     return "UNDETERMINED";
@@ -25,9 +25,7 @@ export function checkAge(
   }
 
   const ageMs = today.getTime() - published.getTime();
-  return ageMs > FORTY_FIVE_DAYS_MS
-    ? "OLDER_THAN_45_DAYS"
-    : "NOT_OLDER_THAN_45_DAYS";
+  return ageMs > minAgeDays * DAY_MS ? "OLD_ENOUGH" : "TOO_RECENT";
 }
 
 export type EmployerIdentifiable = {

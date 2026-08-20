@@ -7,6 +7,11 @@ const config: BfaConfig = {
   apiKey: "test-api-key",
   searchRegion: "Hamburg",
   requestDelayMs: 0,
+  searchRadiusKm: null,
+  excludeStaffingAgencies: false,
+  onlyRegularJobs: false,
+  workingTime: "ANY",
+  minAgeDays: 45,
 };
 
 function jsonResponse(status: number, body: unknown): Response {
@@ -17,6 +22,50 @@ function jsonResponse(status: number, body: unknown): Response {
 }
 
 describe("createBfaClient", () => {
+  describe("searchJobs — search filters", () => {
+    async function calledUrlFor(params: Record<string, unknown>) {
+      const fetchImpl = vi.fn(
+        async (_input: RequestInfo | URL, _init?: RequestInit) =>
+          jsonResponse(200, { ergebnisliste: [], maxErgebnisse: 0 }),
+      );
+      const client = createBfaClient(config, { fetch: fetchImpl });
+      await client.searchJobs({
+        wo: "Hamburg",
+        veroeffentlichtseit: 100,
+        page: 1,
+        size: 50,
+        ...params,
+      });
+      return new URL(String(fetchImpl.mock.calls[0][0])).searchParams;
+    }
+
+    it("omits every filter that is unset", async () => {
+      const params = await calledUrlFor({});
+      for (const key of ["umkreis", "zeitarbeit", "pav", "angebotsart", "arbeitszeit"]) {
+        expect(params.get(key)).toBeNull();
+      }
+    });
+
+    it("sends the radius as umkreis", async () => {
+      expect((await calledUrlFor({ umkreis: 50 })).get("umkreis")).toBe("50");
+    });
+
+    it("drops staffing agencies via zeitarbeit and pav together", async () => {
+      const params = await calledUrlFor({ excludeStaffingAgencies: true });
+      expect(params.get("zeitarbeit")).toBe("false");
+      expect(params.get("pav")).toBe("false");
+    });
+
+    it("restricts to regular jobs via angebotsart=1", async () => {
+      expect((await calledUrlFor({ onlyRegularJobs: true })).get("angebotsart")).toBe("1");
+    });
+
+    it("passes the working time through as arbeitszeit", async () => {
+      expect((await calledUrlFor({ arbeitszeit: "vz" })).get("arbeitszeit")).toBe("vz");
+      expect((await calledUrlFor({ arbeitszeit: "tz" })).get("arbeitszeit")).toBe("tz");
+    });
+  });
+
   describe("searchJobs", () => {
     it("calls GET /pc/v6/jobs with wo/veroeffentlichtseit/page/size and the X-API-Key header, and parses ergebnisliste (live API shape, confirmed 2026-08-15)", async () => {
       const fixture = {

@@ -42,6 +42,14 @@ export type SearchJobsParams = {
   veroeffentlichtseit: number;
   page: number;
   size: number;
+  /** `umkreis` in km around `wo`; omitted when null. */
+  umkreis?: number | null;
+  /** Sends `zeitarbeit=false` and `pav=false` when true. */
+  excludeStaffingAgencies?: boolean;
+  /** Sends `angebotsart=1` when true. */
+  onlyRegularJobs?: boolean;
+  /** Sends `arbeitszeit=vz|tz`; omitted for "ANY". */
+  arbeitszeit?: "vz" | "tz" | null;
 };
 
 export type BfaClient = {
@@ -85,6 +93,21 @@ export function createBfaClient(
       );
       url.searchParams.set("page", String(params.page));
       url.searchParams.set("size", String(params.size));
+      if (params.umkreis != null) {
+        url.searchParams.set("umkreis", String(params.umkreis));
+      }
+      if (params.excludeStaffingAgencies) {
+        // Zeitarbeit and private Arbeitsvermittlung are exactly the
+        // employers the qualification step excludes by hand (readme.md §3).
+        url.searchParams.set("zeitarbeit", "false");
+        url.searchParams.set("pav", "false");
+      }
+      if (params.onlyRegularJobs) {
+        url.searchParams.set("angebotsart", "1");
+      }
+      if (params.arbeitszeit) {
+        url.searchParams.set("arbeitszeit", params.arbeitszeit);
+      }
 
       const response = await fetchImpl(url, { headers: headers() });
       if (!response.ok) {

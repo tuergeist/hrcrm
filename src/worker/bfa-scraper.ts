@@ -1,4 +1,9 @@
-import { createBfaClient, type BfaClient, type JobSummary } from "../server/bfa/client";
+import {
+  createBfaClient,
+  type BfaClient,
+  type JobSummary,
+  type SearchJobsParams,
+} from "../server/bfa/client";
 import { loadBfaConfig, type BfaConfig } from "../server/bfa/config";
 import { checkAge, employerKey, groupPostingsByEmployer } from "../server/bfa/qualify";
 import {
@@ -23,6 +28,29 @@ function sleep(ms: number): Promise<void> {
 }
 
 /**
+ * The search filters of this run, identical for every page and for both
+ * passes - built once so the grouping pass and the processing pass can
+ * never drift apart. `minAgeDays` is not among them: the API has no
+ * "older than" filter, that one is applied client-side per posting.
+ */
+function searchFiltersOf(config: BfaConfig): Omit<SearchJobsParams, "page"> {
+  return {
+    wo: config.searchRegion,
+    veroeffentlichtseit: VEROEFFENTLICHTSEIT,
+    size: PAGE_SIZE,
+    umkreis: config.searchRadiusKm,
+    excludeStaffingAgencies: config.excludeStaffingAgencies,
+    onlyRegularJobs: config.onlyRegularJobs,
+    arbeitszeit:
+      config.workingTime === "VOLLZEIT"
+        ? "vz"
+        : config.workingTime === "TEILZEIT"
+          ? "tz"
+          : null,
+  };
+}
+
+/**
  * Paginates client.searchJobs until a short page or the safety cap
  * (research.md §4), collecting every fetched JobSummary. Used both for the
  * employer-grouping pre-pass (T031) and, again, for the actual per-posting
@@ -39,14 +67,10 @@ async function fetchAllPostings(
   delayMs: number,
 ): Promise<JobSummary[]> {
   const all: JobSummary[] = [];
+  const filters = searchFiltersOf(config);
   let page = 1;
   while (page <= MAX_PAGES) {
-    const result = await client.searchJobs({
-      wo: config.searchRegion,
-      veroeffentlichtseit: VEROEFFENTLICHTSEIT,
-      page,
-      size: PAGE_SIZE,
-    });
+    const result = await client.searchJobs({ ...filters, page });
     all.push(...result.stellenangebote);
     if (result.stellenangebote.length < PAGE_SIZE) {
       break;
@@ -60,7 +84,7 @@ async function fetchAllPostings(
 /**
  * Runs the scraper once: paginate the BfA job search, fetch details per
  * candidate (skip + warn on a per-item failure, Edge Case 3), apply the
- * client-side >45-day age filter (import when "older" or "undetermined",
+ * client-side minimum-age filter (import when "old enough" or "undetermined",
  * Story 1 Acceptance #2/#4), resolve/create the Company + Vacancy, and
  * best-effort fetch the employer logo (never blocks the import, Acceptance
  * #3). No whole-run transaction (FR-010) - each page's postings are
@@ -87,11 +111,10 @@ export async function runScraperOnce(
   config: BfaConfig,
   options?: RunScraperOnceOptions,
 ): Promise<ScraperRunModel> {
-  const searchParams = {
-    wo: config.searchRegion,
-    veroeffentlichtseit: VEROEFFENTLICHTSEIT,
-    size: PAGE_SIZE,
-  };
+  const filters = searchFiltersOf(config);
+  // Recorded on the ScraperRun so a run's result can be read back against
+  // the filters that produced it.
+  const searchParams = { ...filters, minAgeDays: config.minAgeDays };
 
   const run = options?.existingRunId
     ? { id: options.existingRunId }
@@ -136,12 +159,7 @@ export async function runScraperOnce(
     {
       let page = 1;
       while (page <= MAX_PAGES) {
-        const result = await client.searchJobs({
-          wo: config.searchRegion,
-          veroeffentlichtseit: VEROEFFENTLICHTSEIT,
-          page,
-          size: PAGE_SIZE,
-        });
+        const result = await client.searchJobs({ ...filters, page });
 
         for (const posting of result.stellenangebote) {
           let jobDetails;
@@ -154,8 +172,12 @@ export async function runScraperOnce(
             continue;
           }
 
-          const age = checkAge(jobDetails.ersteVeroeffentlichungsdatum);
-          if (age === "NOT_OLDER_THAN_45_DAYS") {
+          const age = checkAge(
+            jobDetails.ersteVeroeffentlichungsdatum,
+            new Date(),
+            config.minAgeDays,
+          );
+          if (age === "TOO_RECENT") {
             continue;
           }
 
