@@ -49,6 +49,8 @@ describe("getDueFollowUps", () => {
     await resetDb(
       "FollowUp",
       "VideoEvent",
+      "Contact",
+      "Vacancy",
       "OutreachSequence",
       "Company",
     );
@@ -91,6 +93,49 @@ describe("getDueFollowUps", () => {
     const due = await getDueFollowUps(new Date());
 
     expect(due).toHaveLength(0);
+  });
+
+  it("carries what the follow-up draft is written from", async () => {
+    const sequence = await createSequenceWithVideo(daysAgo(4), {
+      companyName: "Krüger GmbH",
+    });
+    await prisma.vacancy.create({
+      data: {
+        companyId: sequence.companyId,
+        title: "Bilanzbuchhalter (m/w/d)",
+        onlineSince: daysAgo(60),
+        listingUrl: "https://example.invalid/fu-draft",
+      },
+    });
+    await prisma.contact.create({
+      data: {
+        companyId: sequence.companyId,
+        name: "Anna Krüger",
+        position: "Geschäftsführerin",
+        linkedinUrl: "https://linkedin.com/in/anna",
+        isActive: true,
+      },
+    });
+
+    const entry = (await getDueFollowUps(new Date())).find(
+      (d) => d.sequenceId === sequence.id,
+    );
+
+    expect(entry?.contactName).toBe("Anna Krüger");
+    expect(entry?.vacancyTitle).toBe("Bilanzbuchhalter (m/w/d)");
+    // The video's channel - the sequence never switches channel midway.
+    expect(entry?.channel).toBe("LINKEDIN");
+  });
+
+  it("leaves contact and vacancy null when the company has neither", async () => {
+    const sequence = await createSequenceWithVideo(daysAgo(4));
+
+    const entry = (await getDueFollowUps(new Date())).find(
+      (d) => d.sequenceId === sequence.id,
+    );
+
+    expect(entry?.contactName).toBeNull();
+    expect(entry?.vacancyTitle).toBeNull();
   });
 
   it("excludes sequences where both FU1 and FU2 are already recorded", async () => {

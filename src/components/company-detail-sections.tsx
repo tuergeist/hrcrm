@@ -5,6 +5,7 @@ import { NextStepBanner, SectionHint } from "@/components/next-step-banner";
 import { ConnectionRequestForm } from "@/components/connection-request-form";
 import { AcceptConnectionDialog } from "@/components/accept-connection-dialog";
 import { VideoSendForm } from "@/components/video-send-form";
+import { ResponseForm } from "@/components/response-form";
 import { cn } from "@/lib/utils";
 import {
   Card,
@@ -52,11 +53,6 @@ const EXCLUSION_REASON_OPTIONS: { value: string; label: string }[] = [
   { value: "VERMITTLER_BEAUFTRAGT", label: "Personalvermittler beauftragt" },
   { value: "FUENF_PLUS_VAKANZEN", label: "5+ parallele Vakanzen" },
   { value: "SONSTIGES", label: "Sonstiges" },
-];
-
-const CHANNEL_OPTIONS: { value: string; label: string }[] = [
-  { value: "LINKEDIN", label: "LinkedIn" },
-  { value: "EMAIL", label: "E-Mail" },
 ];
 
 function todayIso(): string {
@@ -562,39 +558,19 @@ export function VideoSection({
         {canRecordResponse && (
           <>
             <Separator />
-            <form
+            <ResponseForm
               action={recordCompanyResponse.bind(
                 null,
                 company.id,
                 activeSequence.id,
               )}
-              className="flex flex-col gap-2"
-            >
-              <Label htmlFor="respondedAt">Antwort erhalten am</Label>
-              <Input
-                id="respondedAt"
-                name="respondedAt"
-                type="date"
-                defaultValue={todayIso()}
-                required
-              />
-              <Label htmlFor="responseChannel">Kanal</Label>
-              <Select name="channel" defaultValue="LINKEDIN">
-                <SelectTrigger id="responseChannel" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {CHANNEL_OPTIONS.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Button type="submit" size="sm" className="self-start">
-                Antwort erfassen
-              </Button>
-            </form>
+              todayIso={todayIso()}
+              defaultChannel={
+                video?.channel ??
+                activeSequence.connectionRequest?.channel ??
+                "LINKEDIN"
+              }
+            />
           </>
         )}
       </CardContent>

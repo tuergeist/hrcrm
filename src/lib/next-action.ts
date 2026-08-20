@@ -114,7 +114,7 @@ export const NEXT_ACTION_GUIDE: Record<NextActionId, NextActionGuide> = {
     when: "Dienstag/Mittwoch",
     how: [
       "Kanal wählen. Erstkontakt läuft über LinkedIn.",
-      "„Vorschlag erstellen“, Text prüfen und anpassen — er nimmt die Anzeige auf, verkauft aber nichts.",
+      "„Vorschlag erstellen“, Text prüfen und anpassen — kein Pitch, der einzige Zweck ist die Annahme.",
       "Text kopieren, in LinkedIn als Notiz zur Anfrage einfügen und abschicken.",
       "Hier das Datum erfassen und speichern — die Firma wechselt auf „Angefragt“.",
     ],
@@ -131,12 +131,12 @@ export const NEXT_ACTION_GUIDE: Record<NextActionId, NextActionGuide> = {
   SEND_VIDEO: {
     label: "Loom-Video senden",
     what: "90-Sekunden-Video mit genau einem Aufhänger aus der Anzeige.",
-    when: "Freitagvormittag",
+    when: "Freitagvormittag, frühestens einen Tag nach der Annahme",
     how: [
       "Jetzt erst die Anzeige analysieren und einen einzigen Aufhänger festlegen.",
-      "Loom aufnehmen, maximal 90 Sekunden.",
-      "Über denselben Kanal senden wie die Anfrage — nie zwei Kanäle parallel.",
-      "Aufhänger, Loom-Link, Datum und Kanal hier erfassen.",
+      "Loom aufnehmen, maximal 90 Sekunden, konkret am Anzeigentext.",
+      "„Vorschlag erstellen“ schreibt die Begleitnachricht — sie verkauft nur den Klick, nicht die Leistung.",
+      "Über denselben Kanal senden wie die Anfrage. Danach Aufhänger, Link und Datum hier erfassen.",
     ],
   },
   RECORD_VIDEO_VIEW: {
@@ -151,9 +151,9 @@ export const NEXT_ACTION_GUIDE: Record<NextActionId, NextActionGuide> = {
     label: "Follow-ups und Antwort",
     what: "Nachfassen, bis eine Antwort kommt oder die Sequenz endet.",
     how: [
-      "Tag 4: Follow-up mit neuem Inhalt. Tag 10: Abschluss mit Whitepaper.",
-      "Nach vier Kontakten ist Schluss.",
-      "Kommt eine Antwort: hier erfassen — die Sequenz geht damit sofort auf „Im Gespräch“.",
+      "Tag 4: neuer Inhalt, keine Erinnerung. Tag 10: Abschluss mit Leitfaden — der wird am häufigsten beantwortet. Beide stehen unter „Heute“ bereit, wenn sie fällig sind.",
+      "Nach dem vierten Kontakt ist Schluss, Wiedervorlage in drei Monaten.",
+      "Kommt eine Antwort — auch „gerade kein Bedarf“ — hier erfassen: die Sequenz endet damit sofort.",
     ],
   },
   RECORD_CLOSURE: {

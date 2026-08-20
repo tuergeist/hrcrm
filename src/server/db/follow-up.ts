@@ -12,6 +12,12 @@ export type DueFollowUp = {
   companyName: string;
   followUpNumber: FollowUpNumber;
   videoSentAt: Date;
+  /** Active contact of the company; `null` if none is set. */
+  contactName: string | null;
+  /** Longest-running posting - the one the messages are written about. */
+  vacancyTitle: string | null;
+  /** Channel the video went out on; the follow-up uses the same one. */
+  channel: Channel;
 };
 
 function daysBetween(from: Date, to: Date): number {
@@ -30,7 +36,18 @@ export async function getDueFollowUps(onDate: Date): Promise<DueFollowUp[]> {
   const sequences = await prisma.outreachSequence.findMany({
     where: { isActive: true, respondedAt: null, videoEvent: { isNot: null } },
     include: {
-      company: { select: { id: true, name: true } },
+      company: {
+        select: {
+          id: true,
+          name: true,
+          contacts: { where: { isActive: true }, select: { name: true } },
+          vacancies: {
+            select: { title: true },
+            orderBy: { onlineSince: "asc" },
+            take: 1,
+          },
+        },
+      },
       videoEvent: true,
       followUps: true,
     },
@@ -60,6 +77,9 @@ export async function getDueFollowUps(onDate: Date): Promise<DueFollowUp[]> {
         companyName: sequence.company.name,
         followUpNumber,
         videoSentAt: videoEvent.sentAt,
+        contactName: sequence.company.contacts[0]?.name ?? null,
+        vacancyTitle: sequence.company.vacancies[0]?.title ?? null,
+        channel: videoEvent.channel,
       });
     }
   }

@@ -5,13 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { FollowUpForm } from "@/components/follow-up-form";
 import { getDueFollowUps } from "@/server/db/follow-up";
 import { recordFollowUpDone } from "./actions";
 
@@ -74,46 +68,16 @@ export default async function FollowUpsPage({
                 Video gesendet am{" "}
                 {new Date(entry.videoSentAt).toLocaleDateString("de-DE")}
               </div>
-              <form
+              <FollowUpForm
                 action={recordFollowUpDone.bind(null, entry.sequenceId)}
-                className="flex flex-wrap items-end gap-2"
-              >
-                <input
-                  type="hidden"
-                  name="followUpNumber"
-                  value={entry.followUpNumber}
-                />
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor={`sentAt-${entry.sequenceId}`}>
-                    Gesendet am
-                  </Label>
-                  <Input
-                    id={`sentAt-${entry.sequenceId}`}
-                    name="sentAt"
-                    type="date"
-                    defaultValue={todayIso()}
-                    required
-                  />
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor={`channel-${entry.sequenceId}`}>Kanal</Label>
-                  <Select name="channel" defaultValue="LINKEDIN">
-                    <SelectTrigger
-                      id={`channel-${entry.sequenceId}`}
-                      className="w-full"
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="LINKEDIN">LinkedIn</SelectItem>
-                      <SelectItem value="EMAIL">E-Mail</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <Button type="submit" size="sm">
-                  erledigt
-                </Button>
-              </form>
+                todayIso={todayIso()}
+                followUpNumber={entry.followUpNumber}
+                companyName={entry.companyName}
+                contactName={entry.contactName}
+                vacancyTitle={entry.vacancyTitle}
+                videoChannel={entry.channel}
+                idPrefix={`fu-${entry.sequenceId}-${entry.followUpNumber}`}
+              />
             </CardContent>
           </Card>
         ))}

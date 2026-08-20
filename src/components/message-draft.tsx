@@ -44,6 +44,8 @@ type Props = {
   /** What the operator does with the copied text. */
   hint: string;
   rows?: number;
+  /** Keeps field ids unique when several drafts share a page. */
+  idPrefix?: string;
 };
 
 /**
@@ -58,6 +60,7 @@ export function MessageDraft({
   bodyLabel,
   hint,
   rows = 7,
+  idPrefix = "draft",
 }: Props) {
   const [draft, setDraft] = useState<OutreachMessage | null>(null);
   const [draftChannel, setDraftChannel] = useState<OutreachChannel | null>(null);
@@ -100,10 +103,10 @@ export function MessageDraft({
 
           {draft.subject != null && (
             <>
-              <Label htmlFor="draft-subject">Betreff</Label>
+              <Label htmlFor={`${idPrefix}-subject`}>Betreff</Label>
               <div className="flex gap-2">
                 <Input
-                  id="draft-subject"
+                  id={`${idPrefix}-subject`}
                   value={draft.subject}
                   onChange={(e) =>
                     setDraft({ ...draft, subject: e.target.value })
@@ -114,9 +117,9 @@ export function MessageDraft({
             </>
           )}
 
-          <Label htmlFor="draft-body">{bodyLabel}</Label>
+          <Label htmlFor={`${idPrefix}-body`}>{bodyLabel}</Label>
           <Textarea
-            id="draft-body"
+            id={`${idPrefix}-body`}
             value={draft.body}
             rows={draft.subject != null ? rows + 4 : rows}
             onChange={(e) => setDraft({ ...draft, body: e.target.value })}
