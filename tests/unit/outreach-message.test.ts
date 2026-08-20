@@ -7,6 +7,7 @@ import {
 } from "../../src/lib/outreach-message";
 
 const base: OutreachMessageInput = {
+  step: "CONNECTION_REQUEST",
   channel: "LINKEDIN",
   companyName: "Muster GmbH",
   contactName: "Anna Krüger",
@@ -107,5 +108,91 @@ describe("buildOutreachMessage — E-Mail", () => {
 
   it("has no length limit", () => {
     expect(buildOutreachMessage(email).limit).toBeNull();
+  });
+});
+
+describe("buildOutreachMessage — Video-Nachricht", () => {
+  const video: OutreachMessageInput = { ...base, step: "VIDEO_MESSAGE" };
+
+  it("thanks for the connection and sells the click, not the service", () => {
+    const { body } = buildOutreachMessage(video);
+    expect(body).toContain("Danke fürs Vernetzen");
+    expect(body).toContain("90 Sekunden");
+    expect(body).toContain("kein Verkaufsvideo");
+  });
+
+  it("carries the Loom link when there is one", () => {
+    const { body } = buildOutreachMessage({
+      ...video,
+      loomUrl: "https://loom.com/share/abc",
+    });
+    expect(body).toContain("https://loom.com/share/abc");
+    expect(body).not.toContain("[Loom-Link]");
+  });
+
+  it("leaves a visible placeholder while the link is missing", () => {
+    expect(buildOutreachMessage(video).body).toContain("[Loom-Link]");
+  });
+
+  it("is not capped — a message after connecting has no note limit", () => {
+    expect(buildOutreachMessage(video).limit).toBeNull();
+  });
+});
+
+describe("buildOutreachMessage — Follow-up 1", () => {
+  const fu1: OutreachMessageInput = { ...base, step: "FOLLOW_UP_1" };
+
+  it("offers a new thought instead of reminding about the video", () => {
+    const { body } = buildOutreachMessage(fu1);
+    expect(body).toContain("noch ein Gedanke zur Anzeige");
+    expect(body).not.toMatch(/video/i);
+  });
+
+  it("puts the operator's observation into the message", () => {
+    const { body } = buildOutreachMessage({
+      ...fu1,
+      observation: "Time-to-Hire liegt bei rund vier Monaten.",
+    });
+    expect(body).toContain("Time-to-Hire liegt bei rund vier Monaten.");
+    expect(body).not.toContain("[eine Zahl");
+  });
+
+  it("gives an out for companies already in conversations", () => {
+    expect(buildOutreachMessage(fu1).body).toContain("ignorieren Sie mich einfach");
+  });
+});
+
+describe("buildOutreachMessage — Follow-up 2", () => {
+  const fu2: OutreachMessageInput = { ...base, step: "FOLLOW_UP_2" };
+
+  it("actually closes and hands over the whitepaper", () => {
+    const { body } = buildOutreachMessage({
+      ...fu2,
+      whitepaperUrl: "https://example.com/leitfaden",
+    });
+    expect(body).toContain("ich lasse es damit gut sein");
+    expect(body).toContain("https://example.com/leitfaden");
+    expect(body).toContain("Alles Gute für die Suche");
+  });
+
+  it("leaves a visible placeholder while the link is missing", () => {
+    expect(buildOutreachMessage(fu2).body).toContain("[Link zum Whitepaper]");
+  });
+});
+
+describe("buildOutreachMessage — E-Mail subjects per step", () => {
+  it.each([
+    ["VIDEO_MESSAGE", "90 Sekunden zu eurer Anzeige für Bilanzbuchhalter"],
+    ["FOLLOW_UP_1", "Noch ein Gedanke zu eurer Anzeige für Bilanzbuchhalter"],
+    ["FOLLOW_UP_2", "Letzte Nachricht zu eurer Anzeige für Bilanzbuchhalter"],
+  ] as const)("%s", (step, expected) => {
+    const { subject } = buildOutreachMessage({ ...base, step, channel: "EMAIL" });
+    expect(subject).toBe(expected);
+  });
+
+  it("has no subject on LinkedIn", () => {
+    expect(
+      buildOutreachMessage({ ...base, step: "VIDEO_MESSAGE" }).subject,
+    ).toBeNull();
   });
 });

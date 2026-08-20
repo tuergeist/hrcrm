@@ -1,26 +1,47 @@
 /**
- * Draft outreach texts for the "Vorschlag" button on the company detail
- * page. Pure and deterministic - no LLM, no network: the operator gets a
- * filled-in starting point and edits it before sending.
+ * Draft texts for the four steps of the outreach sequence, behind the
+ * "Vorschlag" buttons in the UI. Pure and deterministic - no LLM, no
+ * network: the operator gets a filled-in starting point and edits it.
+ *
+ * The wording follows the sequence templates the agency works with. Only
+ * three things vary per company: the name, the role, and the observation -
+ * everything else is fixed voice, which is why it lives in code and not in
+ * a prompt.
  */
 
 /** LinkedIn's character cap on the note attached to a connection request. */
 export const LINKEDIN_NOTE_LIMIT = 300;
 
-/** Signs the drafts. One person, not the company - the note is personal. */
+/** Signs the drafts. One person, not the company - the messages are personal. */
 export const SENDER_NAME = "Anne Becker";
+
+const SENDER_FIRST_NAME = SENDER_NAME.split(" ")[0];
 
 export type OutreachChannel = "LINKEDIN" | "EMAIL";
 
+/** The four contacts of the sequence; after the fourth it stops. */
+export type OutreachStep =
+  | "CONNECTION_REQUEST"
+  | "VIDEO_MESSAGE"
+  | "FOLLOW_UP_1"
+  | "FOLLOW_UP_2";
+
 export type OutreachMessageInput = {
+  step: OutreachStep;
   channel: OutreachChannel;
   companyName: string;
   contactName: string | null;
   vacancyTitle: string | null;
+  /** VIDEO_MESSAGE: the Loom link; a placeholder stands in while it's empty. */
+  loomUrl?: string | null;
+  /** FOLLOW_UP_1: the new thought - the one thing that makes it not a reminder. */
+  observation?: string | null;
+  /** FOLLOW_UP_2: where the whitepaper lives. */
+  whitepaperUrl?: string | null;
 };
 
 export type OutreachMessage = {
-  /** E-Mail subject; `null` for LinkedIn (a note has no subject). */
+  /** E-Mail subject; `null` on LinkedIn (a message has no subject). */
   subject: string | null;
   body: string;
   /** Character cap the UI counts against; `null` when unlimited. */
@@ -78,6 +99,18 @@ function shortTitle(title: string): string {
   );
 }
 
+const SELF_INTRO =
+  "Ich mache Recruiting für Mittelständler in der Region und schaue mir sowas beruflich zu genau an.";
+
+/**
+ * Placeholders the operator has to replace. Kept in square brackets so an
+ * unfilled one is obvious in the copied text.
+ */
+const LOOM_PLACEHOLDER = "[Loom-Link]";
+const OBSERVATION_PLACEHOLDER =
+  "[eine Zahl oder Beobachtung, die für die Rolle neu ist]";
+const WHITEPAPER_PLACEHOLDER = "[Link zum Whitepaper]";
+
 function hookLine(
   companyName: string,
   vacancyTitle: string | null,
@@ -90,75 +123,138 @@ function hookLine(
   return `ich bin über eure Anzeige für ${title} gestolpert.`;
 }
 
-const SELF_INTRO =
-  "Ich mache Recruiting für Mittelständler in der Region und schaue mir sowas beruflich zu genau an.";
+/** "eure Anzeige für X" / "eure offenen Stellen bei Y". */
+function postingLabel(input: OutreachMessageInput): string {
+  return input.vacancyTitle
+    ? `eure Anzeige für ${readableTitle(input.vacancyTitle)}`
+    : `eure offenen Stellen bei ${input.companyName}`;
+}
 
-const SIGN_OFF = `Viele Grüße, ${SENDER_NAME}`;
+/** The same label after "zu": "zu eurer Anzeige für X". */
+function postingLabelDative(input: OutreachMessageInput): string {
+  return input.vacancyTitle
+    ? `eurer Anzeige für ${readableTitle(input.vacancyTitle)}`
+    : `euren offenen Stellen bei ${input.companyName}`;
+}
 
 /**
- * Connection-request note: context and the ask, no pitch (readme.md §4).
- * The video is deliberately not mentioned - it follows after the
- * connection is accepted (readme.md §5). How long the posting has been
- * online is left out too; it reads as surveillance in a first message.
+ * Step 1, the connection-request note: context and the ask, no pitch. The
+ * video is deliberately not mentioned - it follows after the connection is
+ * accepted. How long the posting has been online is left out too; it reads
+ * as surveillance in a first message.
  *
  * Built in four variants, each shorter than the one before, so a long name
  * or job title costs context - never the greeting or the ask.
  */
-function linkedInNote(input: OutreachMessageInput): string {
+function connectionRequestNote(
+  input: OutreachMessageInput,
+  separator: string,
+): string {
   const { companyName, contactName, vacancyTitle } = input;
   const hello = greeting(contactName);
   const ask = "Würde mich freuen, in Kontakt zu bleiben.";
+  const signOff = `Viele Grüße, ${SENDER_NAME}`;
 
   const variants = [
-    [hello, `${hookLine(companyName, vacancyTitle, false)} ${SELF_INTRO}`, ask, SIGN_OFF],
-    [hello, `${hookLine(companyName, vacancyTitle, true)} ${SELF_INTRO}`, ask, SIGN_OFF],
-    [hello, hookLine(companyName, vacancyTitle, true), ask, SIGN_OFF],
-    [hello, ask, SIGN_OFF],
+    [hello, `${hookLine(companyName, vacancyTitle, false)} ${SELF_INTRO}`, ask, signOff],
+    [hello, `${hookLine(companyName, vacancyTitle, true)} ${SELF_INTRO}`, ask, signOff],
+    [hello, hookLine(companyName, vacancyTitle, true), ask, signOff],
+    [hello, ask, signOff],
   ];
 
   const body = variants
-    .map((parts) => parts.join("\n"))
-    .find((text) => text.length <= LINKEDIN_NOTE_LIMIT);
+    .map((parts) => parts.join(separator))
+    .find((text) => text.length <= LINKEDIN_NOTE_LIMIT || separator !== "\n");
 
-  return body ?? [hello, ask, SIGN_OFF].join("\n").slice(0, LINKEDIN_NOTE_LIMIT);
-}
-
-function emailSubject(input: OutreachMessageInput): string {
-  return input.vacancyTitle
-    ? `Eure Anzeige für ${readableTitle(input.vacancyTitle)}`
-    : `Eure offenen Stellen bei ${input.companyName}`;
+  return (
+    body ?? [hello, ask, signOff].join(separator).slice(0, LINKEDIN_NOTE_LIMIT)
+  );
 }
 
 /**
- * E-Mail draft. Same voice as the note, but it may say why it's worth a
- * reply - the connection is already there.
+ * Step 2, the message carrying the Loom link. It sells the click, not the
+ * service - the video does the rest.
  */
-function emailBody(input: OutreachMessageInput): string {
+function videoMessage(input: OutreachMessageInput): string {
+  const link = input.loomUrl?.trim() || LOOM_PLACEHOLDER;
+
+  return [
+    "Danke fürs Vernetzen! Ich habe mir eure Anzeige nochmal in Ruhe angesehen und statt einer langen Nachricht 90 Sekunden aufgenommen — ist konkret am Text, kein Verkaufsvideo:",
+    link,
+    `Beste Grüße, ${SENDER_FIRST_NAME}`,
+  ].join("\n");
+}
+
+/** Step 3, day 4: a new thought, not a reminder that the video exists. */
+function followUpOne(input: OutreachMessageInput): string {
+  const observation = input.observation?.trim() || OBSERVATION_PLACEHOLDER;
+
   return [
     greeting(input.contactName),
-    "",
-    `${hookLine(input.companyName, input.vacancyTitle, false)} ${SELF_INTRO}`,
-    "",
-    "An eurer Anzeige ist mir eine Sache aufgefallen, die euch vermutlich Bewerbungen kostet. Ich kann das in 90 Sekunden per Video zeigen — sagt einfach Bescheid.",
-    "",
-    SIGN_OFF,
+    `noch ein Gedanke zur Anzeige: ${observation} Falls ihr ohnehin schon in Gesprächen seid, ignorieren Sie mich einfach. Falls nicht, schicke ich Ihnen gern meinen Leitfaden dazu.`,
+    `Beste Grüße, ${SENDER_FIRST_NAME}`,
   ].join("\n");
+}
+
+/** Step 4, day 10: closes for real. That is why it gets answered. */
+function followUpTwo(input: OutreachMessageInput): string {
+  const link = input.whitepaperUrl?.trim() || WHITEPAPER_PLACEHOLDER;
+
+  return [
+    greeting(input.contactName),
+    `ich lasse es damit gut sein — Sie haben Wichtigeres zu tun. Der Leitfaden liegt hier, falls die Stelle in ein paar Wochen noch offen ist: ${link}. Wenn es soweit ist, melden Sie sich einfach. Alles Gute für die Suche!`,
+    `Beste Grüße, ${SENDER_FIRST_NAME}`,
+  ].join("\n");
+}
+
+function subjectFor(input: OutreachMessageInput): string {
+  const posting = postingLabel(input);
+
+  switch (input.step) {
+    case "CONNECTION_REQUEST":
+      return `${posting[0].toUpperCase()}${posting.slice(1)}`;
+    case "VIDEO_MESSAGE":
+      return `90 Sekunden zu ${postingLabelDative(input)}`;
+    case "FOLLOW_UP_1":
+      return `Noch ein Gedanke zu ${postingLabelDative(input)}`;
+    case "FOLLOW_UP_2":
+      return `Letzte Nachricht zu ${postingLabelDative(input)}`;
+  }
+}
+
+function bodyFor(input: OutreachMessageInput): string {
+  switch (input.step) {
+    case "CONNECTION_REQUEST":
+      return connectionRequestNote(input, "\n");
+    case "VIDEO_MESSAGE":
+      return videoMessage(input);
+    case "FOLLOW_UP_1":
+      return followUpOne(input);
+    case "FOLLOW_UP_2":
+      return followUpTwo(input);
+  }
 }
 
 export function buildOutreachMessage(
   input: OutreachMessageInput,
 ): OutreachMessage {
-  if (input.channel === "EMAIL") {
-    return {
-      subject: emailSubject(input),
-      body: emailBody(input),
-      limit: null,
-    };
-  }
+  // Only the LinkedIn connection note is capped; a LinkedIn DM and an
+  // e-mail are not.
+  const limit =
+    input.step === "CONNECTION_REQUEST" && input.channel === "LINKEDIN"
+      ? LINKEDIN_NOTE_LIMIT
+      : null;
+
+  // The e-mail variant of step 1 keeps the note's wording but breathes:
+  // blank lines between the parts instead of the note's tight line breaks.
+  const body =
+    input.step === "CONNECTION_REQUEST" && input.channel === "EMAIL"
+      ? connectionRequestNote(input, "\n\n")
+      : bodyFor(input);
 
   return {
-    subject: null,
-    body: linkedInNote(input),
-    limit: LINKEDIN_NOTE_LIMIT,
+    subject: input.channel === "EMAIL" ? subjectFor(input) : null,
+    body,
+    limit,
   };
 }

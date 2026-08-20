@@ -4,6 +4,7 @@ import type { NextActionId } from "@/lib/next-action";
 import { NextStepBanner, SectionHint } from "@/components/next-step-banner";
 import { ConnectionRequestForm } from "@/components/connection-request-form";
 import { AcceptConnectionDialog } from "@/components/accept-connection-dialog";
+import { VideoSendForm } from "@/components/video-send-form";
 import { cn } from "@/lib/utils";
 import {
   Card,
@@ -74,6 +75,21 @@ function formatDate(date: Date | string | null | undefined): string {
  */
 function highlightCardClass(highlighted: boolean): string {
   return highlighted ? "border-primary ring-2 ring-primary/30" : "";
+}
+
+/**
+ * What the message drafts are written from: the person being written to and
+ * the longest-running posting - the hook the workflow is built on
+ * (readme.md §1: "Anzeige > 45 Tage").
+ */
+function draftContext(company: CompanyDetail) {
+  return {
+    activeContact: company.contacts.find((c) => c.isActive) ?? null,
+    oldestVacancy: [...company.vacancies].sort(
+      (a, b) =>
+        new Date(a.onlineSince).getTime() - new Date(b.onlineSince).getTime(),
+    )[0],
+  };
 }
 
 export function CompanySection({
@@ -397,13 +413,7 @@ export function ConnectionRequestSection({
   if (!activeSequence) return null;
 
   const cr = activeSequence.connectionRequest;
-  const activeContact = company.contacts.find((c) => c.isActive) ?? null;
-  // The longest-running posting is the hook the workflow is built on
-  // (readme.md §1: "Anzeige > 45 Tage"), so that's the one the draft names.
-  const oldestVacancy = [...company.vacancies].sort(
-    (a, b) =>
-      new Date(a.onlineSince).getTime() - new Date(b.onlineSince).getTime(),
-  )[0];
+  const { activeContact, oldestVacancy } = draftContext(company);
 
   return (
     <Card className={cn(highlightCardClass(highlighted))}>
@@ -473,6 +483,7 @@ export function VideoSection({
   const { activeSequence } = company;
   if (!activeSequence) return null;
 
+  const { activeContact, oldestVacancy } = draftContext(company);
   const video = activeSequence.videoEvent;
   // Gated on `highlighted` too (not just data presence) so a form this
   // section isn't currently prompting for doesn't render alongside a
@@ -491,39 +502,14 @@ export function VideoSection({
       <CardContent className="flex flex-col gap-3 text-sm">
         {highlighted && <SectionHint nextAction={nextAction} />}
         {canSendVideo && (
-          <form
+          <VideoSendForm
             action={sendVideo.bind(null, company.id, activeSequence.id)}
-            className="flex flex-col gap-2"
-          >
-            <Label htmlFor="hook">Hook</Label>
-            <Input id="hook" name="hook" required />
-            <Label htmlFor="loomUrl">Loom-Link</Label>
-            <Input id="loomUrl" name="loomUrl" type="url" required />
-            <Label htmlFor="sentAt">Gesendet am</Label>
-            <Input
-              id="sentAt"
-              name="sentAt"
-              type="date"
-              defaultValue={todayIso()}
-              required
-            />
-            <Label htmlFor="videoChannel">Kanal</Label>
-            <Select name="channel" defaultValue="LINKEDIN">
-              <SelectTrigger id="videoChannel" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {CHANNEL_OPTIONS.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Button type="submit" size="sm" className="self-start">
-              Video senden
-            </Button>
-          </form>
+            todayIso={todayIso()}
+            companyName={company.name}
+            contactName={activeContact?.name ?? null}
+            vacancyTitle={oldestVacancy?.title ?? null}
+            requestChannel={activeSequence.connectionRequest?.channel ?? "LINKEDIN"}
+          />
         )}
 
         {video && (
