@@ -43,6 +43,8 @@ import {
   updateContact,
 } from "@/app/companies/[id]/actions";
 
+// Base UI's <Select.Value> renders the raw value unless the root is given
+// the value->label mapping, so these lists are passed to `items` as well.
 const CLOSURE_RESULT_OPTIONS: { value: string; label: string }[] = [
   { value: "TERMIN", label: "Termin vereinbart" },
   { value: "ABSAGE", label: "Absage" },
@@ -194,6 +196,7 @@ export function CompanySection({
                   <Select
                     name="exclusionReason"
                     defaultValue={company.exclusionReason ?? undefined}
+                    items={EXCLUSION_REASON_OPTIONS}
                   >
                     <SelectTrigger id="exclusionReason" className="w-full">
                       <SelectValue placeholder="Grund wählen" />
@@ -630,7 +633,11 @@ export function ClosureSection({
             className="mt-2 flex flex-col gap-2"
           >
             <Label htmlFor="result">Ergebnis</Label>
-            <Select name="result" defaultValue="KEINE_REAKTION">
+            <Select
+              name="result"
+              defaultValue="KEINE_REAKTION"
+              items={CLOSURE_RESULT_OPTIONS}
+            >
               <SelectTrigger id="result" className="w-full">
                 <SelectValue />
               </SelectTrigger>
