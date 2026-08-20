@@ -31,7 +31,13 @@ const NAV_LINKS = [
   { href: "/companies/closed", label: "Archiv" },
 ];
 
-export default async function RootLayout({ children }: LayoutProps<"/">) {
+// Spelled out rather than Next's generated `LayoutProps<"/">`: that global
+// only exists after a build, so a clean checkout couldn't typecheck.
+export default async function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   // Set by the middleware; the login page is the one route without a nav.
   const pathname = (await headers()).get("x-pathname") ?? "";
   const showNav = pathname !== "/login";
