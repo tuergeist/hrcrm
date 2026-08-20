@@ -9,7 +9,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { ChannelPicker } from "@/components/channel-picker";
 import {
   buildOutreachMessage,
-  daysOnline,
   type OutreachChannel,
   type OutreachMessage,
 } from "@/lib/outreach-message";
@@ -22,8 +21,6 @@ type Props = {
   contactName: string | null;
   contactLinkedInUrl: string | null;
   vacancyTitle: string | null;
-  /** ISO date the vacancy went online; used for the "seit N Tagen" clause. */
-  vacancyOnlineSince: string | null;
 };
 
 function CopyButton({ text, label }: { text: string; label: string }) {
@@ -59,7 +56,6 @@ export function ConnectionRequestForm({
   contactName,
   contactLinkedInUrl,
   vacancyTitle,
-  vacancyOnlineSince,
 }: Props) {
   const [channel, setChannel] = useState<OutreachChannel>("LINKEDIN");
   const [draft, setDraft] = useState<OutreachMessage | null>(null);
@@ -73,7 +69,6 @@ export function ConnectionRequestForm({
       companyName,
       contactName,
       vacancyTitle,
-      vacancyOnlineSinceDays: daysOnline(vacancyOnlineSince, new Date()),
     });
     setDraft(message);
     setPristine(message.body);

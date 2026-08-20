@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   LINKEDIN_NOTE_LIMIT,
+  SENDER_NAME,
   buildOutreachMessage,
   type OutreachMessageInput,
 } from "../../src/lib/outreach-message";
@@ -8,40 +9,52 @@ import {
 const base: OutreachMessageInput = {
   channel: "LINKEDIN",
   companyName: "Muster GmbH",
-  contactName: "Anna Müller",
-  vacancyTitle: "Servicetechniker (m/w/d)",
-  vacancyOnlineSinceDays: 62,
+  contactName: "Anna Krüger",
+  vacancyTitle: "Bilanzbuchhalter (m/w/d)",
 };
 
 describe("buildOutreachMessage — LinkedIn", () => {
-  it("addresses the contact by name", () => {
-    expect(buildOutreachMessage(base).body).toContain("Anna Müller");
+  it("greets with the last name and leaves the salutation to the operator", () => {
+    expect(buildOutreachMessage(base).body).toMatch(/^Hallo Herr\/Frau Krüger,/);
+  });
+
+  it("keeps a single-word contact name as-is", () => {
+    const { body } = buildOutreachMessage({ ...base, contactName: "Krüger" });
+    expect(body).toMatch(/^Hallo Herr\/Frau Krüger,/);
+  });
+
+  it("drops academic titles from the salutation", () => {
+    const { body } = buildOutreachMessage({
+      ...base,
+      contactName: "Dr. Anna Krüger",
+    });
+    expect(body).toMatch(/^Hallo Herr\/Frau Krüger,/);
   });
 
   it("falls back to a nameless greeting without a contact", () => {
-    const message = buildOutreachMessage({ ...base, contactName: null });
-    expect(message.body).toMatch(/^Guten Tag,/);
+    const { body } = buildOutreachMessage({ ...base, contactName: null });
+    expect(body).toMatch(/^Hallo,/);
   });
 
-  it("references the vacancy and how long it has been online", () => {
+  it("names the vacancy without its gender marker", () => {
     const { body } = buildOutreachMessage(base);
-    expect(body).toContain("Servicetechniker (m/w/d)");
-    expect(body).toContain("62 Tagen");
+    expect(body).toContain("eure Anzeige für Bilanzbuchhalter");
+    expect(body).not.toContain("(m/w/d)");
   });
 
-  it("omits the age clause when the online date is unknown", () => {
-    const { body } = buildOutreachMessage({
-      ...base,
-      vacancyOnlineSinceDays: null,
-    });
-    expect(body).toContain("Servicetechniker (m/w/d)");
-    expect(body).not.toContain("Tagen online");
+  it("does not mention how long the posting has been online", () => {
+    expect(buildOutreachMessage(base).body).not.toMatch(/Tagen online/);
   });
 
   it("works without a vacancy at all", () => {
     const { body } = buildOutreachMessage({ ...base, vacancyTitle: null });
     expect(body).toContain("Muster GmbH");
-    expect(body.length).toBeGreaterThan(0);
+  });
+
+  it("asks to stay in touch and signs with the sender's name", () => {
+    const { body } = buildOutreachMessage(base);
+    expect(body).toContain("in Kontakt zu bleiben");
+    expect(body.trimEnd().endsWith(`Viele Grüße, ${SENDER_NAME}`)).toBe(true);
   });
 
   it("reports the LinkedIn note limit and no consent warning", () => {
@@ -60,6 +73,7 @@ describe("buildOutreachMessage — LinkedIn", () => {
         "Senior Servicetechniker für Instandhaltung und Inbetriebnahme im Außendienst (m/w/d)",
     });
     expect(message.body.length).toBeLessThanOrEqual(LINKEDIN_NOTE_LIMIT);
+    expect(message.body).toContain("Kontakt");
   });
 
   it("does not pitch the video in the connection note", () => {
@@ -70,16 +84,15 @@ describe("buildOutreachMessage — LinkedIn", () => {
 describe("buildOutreachMessage — E-Mail", () => {
   const email: OutreachMessageInput = { ...base, channel: "EMAIL" };
 
-  it("returns a subject line carrying the vacancy title", () => {
-    expect(buildOutreachMessage(email).subject).toContain(
-      "Servicetechniker (m/w/d)",
-    );
+  it("returns a subject line carrying the cleaned vacancy title", () => {
+    const { subject } = buildOutreachMessage(email);
+    expect(subject).toContain("Bilanzbuchhalter");
+    expect(subject).not.toContain("(m/w/d)");
   });
 
   it("returns a subject line without a vacancy", () => {
     const message = buildOutreachMessage({ ...email, vacancyTitle: null });
-    expect(message.subject).not.toBeNull();
-    expect(message.subject).not.toBe("");
+    expect(message.subject).toContain("Muster GmbH");
   });
 
   it("flags the consent requirement and has no length limit", () => {

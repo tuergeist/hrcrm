@@ -398,7 +398,7 @@ export function ConnectionRequestSection({
   const cr = activeSequence.connectionRequest;
   const activeContact = company.contacts.find((c) => c.isActive) ?? null;
   // The longest-running posting is the hook the workflow is built on
-  // (readme.md §1: "Anzeige > 45 Tage"), so that's the one the draft cites.
+  // (readme.md §1: "Anzeige > 45 Tage"), so that's the one the draft names.
   const oldestVacancy = [...company.vacancies].sort(
     (a, b) =>
       new Date(a.onlineSince).getTime() - new Date(b.onlineSince).getTime(),
@@ -424,11 +424,6 @@ export function ConnectionRequestSection({
               contactName={activeContact?.name ?? null}
               contactLinkedInUrl={activeContact?.linkedinUrl ?? null}
               vacancyTitle={oldestVacancy?.title ?? null}
-              vacancyOnlineSince={
-                oldestVacancy
-                  ? new Date(oldestVacancy.onlineSince).toISOString()
-                  : null
-              }
             />
           ) : (
             <div className="text-muted-foreground">

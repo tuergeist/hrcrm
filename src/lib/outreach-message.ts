@@ -7,8 +7,8 @@
 /** LinkedIn's character cap on the note attached to a connection request. */
 export const LINKEDIN_NOTE_LIMIT = 300;
 
-/** Signature used in the drafts; the operator overwrites it if needed. */
-const SENDER = "people done right";
+/** Signs the drafts. One person, not the company - the note is personal. */
+export const SENDER_NAME = "Anne Becker";
 
 export type OutreachChannel = "LINKEDIN" | "EMAIL";
 
@@ -17,8 +17,6 @@ export type OutreachMessageInput = {
   companyName: string;
   contactName: string | null;
   vacancyTitle: string | null;
-  /** Days since the vacancy went online; `null` if unknown. */
-  vacancyOnlineSinceDays: number | null;
 };
 
 export type OutreachMessage = {
@@ -31,105 +29,124 @@ export type OutreachMessage = {
   consentWarning: boolean;
 };
 
-function greeting(contactName: string | null): string {
-  return contactName ? `Guten Tag ${contactName},` : "Guten Tag,";
-}
+const ACADEMIC_TITLES = /^(dr|prof|dipl|-ing|ing|mag|med)\.?$/i;
 
-/** "Ihre Ausschreibung „X" ist mir aufgefallen[ - seit N Tagen online]." */
-function vacancyLine(
-  vacancyTitle: string,
-  days: number | null,
-  withAge: boolean,
-): string {
-  const age =
-    withAge && days != null ? ` — sie ist seit ${days} Tagen online` : "";
-  return `Ihre Ausschreibung „${vacancyTitle}“ ist mir aufgefallen${age}.`;
+/**
+ * Last name out of a stored full name. Name particles ("von", "van") stay
+ * with the last name; academic titles are dropped.
+ */
+function lastName(fullName: string): string {
+  const parts = fullName
+    .trim()
+    .split(/\s+/)
+    .filter((part) => !ACADEMIC_TITLES.test(part));
+  if (parts.length <= 1) return parts[0] ?? fullName.trim();
+
+  const particle = parts.at(-2);
+  const isParticle = particle != null && /^[a-zäöüß]/.test(particle);
+  return isParticle ? `${particle} ${parts.at(-1)}` : (parts.at(-1) as string);
 }
 
 /**
- * Joins the parts that fit. Parts are dropped from the end of `optional`
- * first (least important first in that array), so a long name or job title
- * costs context, never the greeting or the actual ask.
+ * Salutation stays "Herr/Frau" on purpose: the CRM stores a name, not a
+ * form of address, and guessing one from a first name gets it wrong. The
+ * operator, who has the LinkedIn profile open, strikes the wrong half.
  */
-function fitToLimit(
-  required: string[],
-  optional: string[],
-  limit: number,
-): string {
-  for (let keep = optional.length; keep >= 0; keep--) {
-    const body = [required[0], ...optional.slice(0, keep), ...required.slice(1)]
-      .filter((part) => part.length > 0)
-      .join("\n");
-    if (body.length <= limit) return body;
-  }
-
-  const fallback = required.filter((p) => p.length > 0).join("\n");
-  return fallback.length <= limit ? fallback : fallback.slice(0, limit);
+function greeting(contactName: string | null): string {
+  return contactName ? `Hallo Herr/Frau ${lastName(contactName)},` : "Hallo,";
 }
+
+/** Job title as a person would say it: no "(m/w/d)", no double spaces. */
+function readableTitle(title: string): string {
+  return title
+    .replace(/\((?:[mwdxa](?:\s*\/\s*|\s+)){1,3}[mwdxa]\)/gi, "")
+    .replace(/\((?:all genders|divers|gn)\)/gi, "")
+    .replace(/[mwd]\s*\/\s*[mwd]\s*\/\s*[mwd]/gi, "")
+    .replace(/\s*[-–]\s*$/, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
+/** Shortens an unwieldy title at a natural break so the note still fits. */
+function shortTitle(title: string): string {
+  const readable = readableTitle(title);
+  if (readable.length <= 45) return readable;
+
+  const cut = readable.slice(0, 45);
+  const lastSpace = cut.lastIndexOf(" ");
+  return (lastSpace > 20 ? cut.slice(0, lastSpace) : cut).replace(
+    /\s*[-–,:]\s*$/,
+    "",
+  );
+}
+
+function hookLine(
+  companyName: string,
+  vacancyTitle: string | null,
+  short: boolean,
+): string {
+  if (!vacancyTitle) {
+    return `ich bin über die offenen Stellen bei ${companyName} gestolpert.`;
+  }
+  const title = short ? shortTitle(vacancyTitle) : readableTitle(vacancyTitle);
+  return `ich bin über eure Anzeige für ${title} gestolpert.`;
+}
+
+const SELF_INTRO =
+  "Ich mache Recruiting für Mittelständler in der Region und schaue mir sowas beruflich zu genau an.";
+
+const SIGN_OFF = `Viele Grüße, ${SENDER_NAME}`;
 
 /**
  * Connection-request note: context and the ask, no pitch (readme.md §4).
  * The video is deliberately not mentioned - it follows after the
- * connection is accepted (readme.md §5).
+ * connection is accepted (readme.md §5). How long the posting has been
+ * online is left out too; it reads as surveillance in a first message.
+ *
+ * Built in four variants, each shorter than the one before, so a long name
+ * or job title costs context - never the greeting or the ask.
  */
 function linkedInNote(input: OutreachMessageInput): string {
-  const { companyName, contactName, vacancyTitle, vacancyOnlineSinceDays } =
-    input;
+  const { companyName, contactName, vacancyTitle } = input;
+  const hello = greeting(contactName);
+  const ask = "Würde mich freuen, in Kontakt zu bleiben.";
 
-  const hook = vacancyTitle
-    ? vacancyLine(vacancyTitle, vacancyOnlineSinceDays, true)
-    : `Ich habe mir die offenen Stellen bei ${companyName} angesehen.`;
-  const hookShort = vacancyTitle
-    ? vacancyLine(vacancyTitle, vacancyOnlineSinceDays, false)
-    : hook;
-
-  const required = [
-    greeting(contactName),
-    "Ich würde mich gern mit Ihnen vernetzen.",
-    `Viele Grüße\n${SENDER}`,
+  const variants = [
+    [hello, `${hookLine(companyName, vacancyTitle, false)} ${SELF_INTRO}`, ask, SIGN_OFF],
+    [hello, `${hookLine(companyName, vacancyTitle, true)} ${SELF_INTRO}`, ask, SIGN_OFF],
+    [hello, hookLine(companyName, vacancyTitle, true), ask, SIGN_OFF],
+    [hello, ask, SIGN_OFF],
   ];
 
-  // Longest variant first; each entry is dropped before the one above it.
-  const withContext = fitToLimit(
-    required,
-    [hook, "Ich beschäftige mich mit Stellenbesetzung im Mittelstand."],
-    LINKEDIN_NOTE_LIMIT,
-  );
-  if (withContext.includes(hook)) return withContext;
+  const body = variants
+    .map((parts) => parts.join("\n"))
+    .find((text) => text.length <= LINKEDIN_NOTE_LIMIT);
 
-  return fitToLimit(required, [hookShort], LINKEDIN_NOTE_LIMIT);
+  return body ?? [hello, ask, SIGN_OFF].join("\n").slice(0, LINKEDIN_NOTE_LIMIT);
 }
 
 function emailSubject(input: OutreachMessageInput): string {
   return input.vacancyTitle
-    ? `Ihre Ausschreibung „${input.vacancyTitle}“`
-    : `Ihre offenen Stellen bei ${input.companyName}`;
+    ? `Eure Anzeige für ${readableTitle(input.vacancyTitle)}`
+    : `Eure offenen Stellen bei ${input.companyName}`;
 }
 
 /**
- * E-Mail draft. Longer than the LinkedIn note and carries the Art. 14
- * DSGVO notice, which is due at first contact (readme.md "Rahmen").
+ * E-Mail draft. Same voice as the note, but it may say why it's worth a
+ * reply, and it carries the Art. 14 DSGVO notice due at first contact
+ * (readme.md "Rahmen").
  */
 function emailBody(input: OutreachMessageInput): string {
-  const { companyName, contactName, vacancyTitle, vacancyOnlineSinceDays } =
-    input;
-
-  const hook = vacancyTitle
-    ? vacancyLine(vacancyTitle, vacancyOnlineSinceDays, true)
-    : `Ich habe mir die offenen Stellen bei ${companyName} angesehen.`;
-
   return [
-    greeting(contactName),
+    greeting(input.contactName),
     "",
-    hook,
+    `${hookLine(input.companyName, input.vacancyTitle, false)} ${SELF_INTRO}`,
     "",
-    "Ich beschäftige mich mit Stellenbesetzung im Mittelstand und habe zu Ihrer Anzeige eine konkrete Beobachtung. Wenn es Sie interessiert, schicke ich Ihnen dazu ein kurzes Video von 90 Sekunden.",
+    "An eurer Anzeige ist mir eine Sache aufgefallen, die euch vermutlich Bewerbungen kostet. Ich kann das in 90 Sekunden per Video zeigen — sagt einfach Bescheid.",
     "",
-    "Passt das für Sie?",
+    SIGN_OFF,
     "",
-    `Viele Grüße\n${SENDER}`,
-    "",
-    "Ihre Kontaktdaten stammen aus Ihrer öffentlichen Stellenanzeige. Informationen nach Art. 14 DSGVO: [Link zur Datenschutzinformation]",
+    "Eure Kontaktdaten stammen aus der öffentlichen Stellenanzeige. Infos nach Art. 14 DSGVO: [Link zur Datenschutzinformation]",
   ].join("\n");
 }
 
@@ -151,19 +168,4 @@ export function buildOutreachMessage(
     limit: LINKEDIN_NOTE_LIMIT,
     consentWarning: false,
   };
-}
-
-/** Whole days between `onlineSince` and `now`; `null` if unparseable. */
-export function daysOnline(
-  onlineSince: string | Date | null | undefined,
-  now: Date,
-): number | null {
-  if (!onlineSince) return null;
-  const start = new Date(onlineSince);
-  if (Number.isNaN(start.getTime())) return null;
-
-  const days = Math.floor(
-    (now.getTime() - start.getTime()) / (24 * 60 * 60 * 1000),
-  );
-  return days >= 0 ? days : null;
 }
