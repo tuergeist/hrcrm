@@ -5,9 +5,14 @@ three roles; there is no second artifact.
 
 ## Image
 
-`ghcr.io/<owner>/hrcrm`, built by `.github/workflows/image.yml` on every push
-to `main` and on `v*` tags. Pin deployments to `sha-<commit>`; `main` and the
-semver tags follow along.
+`ghcr.io/tuergeist/hrcrm`, built by `.github/workflows/image.yml` on every
+push to `main` and on `v*` tags. Pin deployments to `sha-<commit>`; `main`
+and the semver tags follow along. The package is public — verified pullable
+anonymously, so the cluster needs no `imagePullSecret`.
+
+```
+ghcr.io/tuergeist/hrcrm:sha-c5a8332f072350aaca5b2b71f9a94b6737008451
+```
 
 It is large (~1.5 GB) on purpose: the same image runs the web server, the
 Prisma CLI for migrations and the tsx worker for the scraper, so it carries a

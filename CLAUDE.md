@@ -14,6 +14,8 @@ The Web-App CRM-Kern (`specs/003-web-app-crm-kern`) is implemented: six routes (
 
 `Closure.deletionDate`'s retention period (`DELETION_RETENTION_MONTHS` in `src/server/db/deletion-policy.ts`) is a placeholder pending Löschkonzept sign-off (research.md §9) — update that one constant once confirmed.
 
+Repository: https://github.com/tuergeist/hrcrm (public). CI (`.github/workflows/ci.yml`) runs typecheck, lint and the full suite against a Postgres service container; `.github/workflows/image.yml` builds and pushes `ghcr.io/tuergeist/hrcrm`. Deployment facts for the cluster are in `DEPLOYMENT.md`.
+
 ## Commands
 
 - `docker compose up --build` — run app (hot reload) + Postgres locally
