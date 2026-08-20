@@ -70,3 +70,118 @@ export function getNextAction(input: NextActionInput): NextActionId {
       return "RECORD_CLOSURE";
   }
 }
+
+/**
+ * The operator-facing instruction for each `NextActionId`: what to do and
+ * how to do it. Kept next to `getNextAction` so a new action id can't be
+ * added without a matching instruction (exhaustive `Record`).
+ */
+export type NextActionGuide = {
+  /** Imperative short label, e.g. "Vernetzungsanfrage senden". */
+  label: string;
+  /** One sentence: what this step accomplishes. */
+  what: string;
+  /** The concrete steps, in the order they're carried out. */
+  how: string[];
+  /** Where in the workflow week this belongs (readme.md), if fixed. */
+  when?: string;
+};
+
+export const NEXT_ACTION_GUIDE: Record<NextActionId, NextActionGuide> = {
+  QUALIFY: {
+    label: "Firma qualifizieren",
+    what: "Entscheiden, ob die Firma in die Ansprache geht.",
+    when: "Montag, nach der Recherche",
+    how: [
+      "Website und Anzeige prüfen: 20–200 Mitarbeiter, Anzeige älter als 45 Tage.",
+      "Raus, wenn: eigenes Recruiting-Team, Konzern, bereits ein Personalvermittler beauftragt.",
+      "Passt sie: „Qualifiziert“. Sonst „Ausgeschlossen“ mit Grund — die Firma verschwindet dann aus Pipeline und „Heute“.",
+    ],
+  },
+  SET_CONTACT: {
+    label: "Ansprechpartner eintragen",
+    what: "Die eine Person finden, die angeschrieben wird.",
+    when: "Montag/Dienstag",
+    how: [
+      "Unter 100 Mitarbeitern: Geschäftsführung. Ab 100: HR-Leitung.",
+      "Auf LinkedIn suchen, Name, Position und Profil-URL übernehmen.",
+      "E-Mail und Telefon nur eintragen, wenn sie ohne Aufwand auffindbar sind.",
+    ],
+  },
+  SEND_CONNECTION_REQUEST: {
+    label: "Vernetzungsanfrage senden",
+    what: "Erstkontakt herstellen — mit Notiz, ohne Pitch.",
+    when: "Dienstag/Mittwoch",
+    how: [
+      "Kanal wählen. LinkedIn ist der Standard; Kalt-Mail braucht eine Einwilligung (§ 7 UWG).",
+      "„Vorschlag erstellen“, Text prüfen und anpassen — er nimmt die Anzeige auf, verkauft aber nichts.",
+      "Text kopieren, in LinkedIn als Notiz zur Anfrage einfügen und abschicken.",
+      "Hier das Datum erfassen und speichern — die Firma wechselt auf „Angefragt“.",
+    ],
+  },
+  ACCEPT_CONNECTION_REQUEST: {
+    label: "Annahme erfassen",
+    what: "Warten, bis die Anfrage angenommen wird, und das Datum festhalten.",
+    when: "laufend, bis Donnerstag",
+    how: [
+      "LinkedIn-Benachrichtigungen prüfen; nicht nachfassen, nicht auf einen zweiten Kanal wechseln.",
+      "Nach Annahme das Datum eintragen — die Firma landet auf der Aufnahmeliste für den Freitagsblock.",
+    ],
+  },
+  SEND_VIDEO: {
+    label: "Loom-Video senden",
+    what: "90-Sekunden-Video mit genau einem Aufhänger aus der Anzeige.",
+    when: "Freitagvormittag",
+    how: [
+      "Jetzt erst die Anzeige analysieren und einen einzigen Aufhänger festlegen.",
+      "Loom aufnehmen, maximal 90 Sekunden.",
+      "Über denselben Kanal senden wie die Anfrage — nie zwei Kanäle parallel.",
+      "Aufhänger, Loom-Link, Datum und Kanal hier erfassen.",
+    ],
+  },
+  RECORD_VIDEO_VIEW: {
+    label: "Videoaufruf erfassen",
+    what: "Festhalten, ob und wie lange das Video gesehen wurde.",
+    how: [
+      "Loom-Statistik prüfen und die Wiedergabedauer eintragen.",
+      "Follow-up 1 wird Tag 4 nach Versand fällig und erscheint dann unter „Heute“.",
+    ],
+  },
+  AWAIT_RESPONSE: {
+    label: "Follow-ups und Antwort",
+    what: "Nachfassen, bis eine Antwort kommt oder die Sequenz endet.",
+    how: [
+      "Tag 4: Follow-up mit neuem Inhalt. Tag 10: Abschluss mit Whitepaper.",
+      "Nach vier Kontakten ist Schluss.",
+      "Kommt eine Antwort: hier erfassen — die Sequenz geht damit sofort auf „Im Gespräch“.",
+    ],
+  },
+  RECORD_CLOSURE: {
+    label: "Abschluss erfassen",
+    what: "Das Ergebnis festhalten und die Sequenz schließen.",
+    how: [
+      "Termin, Absage oder keine Reaktion wählen.",
+      "Bei „Termin vereinbart“ das Termindatum eintragen.",
+      "Kein Interesse: Wiedervorlage in drei Monaten, dann „Erneut aufnehmen“.",
+    ],
+  },
+  REOPEN: {
+    label: "Erneut aufnehmen",
+    what: "Die Firma hat keine laufende Sequenz.",
+    how: [
+      "„Erneut aufnehmen“ startet eine neue Sequenz bei „Recherchiert“ — die alte bleibt im Verlauf stehen.",
+    ],
+  },
+  EXCLUDED: {
+    label: "Ausgeschlossen",
+    what: "Für diese Firma ist nichts zu tun.",
+    how: [
+      "War der Ausschluss falsch: Qualifikation auf „Offen“ zurücksetzen.",
+    ],
+  },
+  DONE: {
+    label: "Abgeschlossen",
+    what: "Die Sequenz ist abgeschlossen.",
+    how: ["Für eine neue Ansprache eine neue Sequenz aufnehmen."],
+  },
+};
