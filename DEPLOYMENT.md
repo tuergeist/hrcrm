@@ -86,13 +86,19 @@ gets confusing.
   nothing else — a single instance has nowhere to keep an attempt counter.
   Put a limit in front of `/login` if the host is broadly reachable.
 
-## Scraper schedule
+## Scraper
 
-A CronJob running `npm run scraper:bfa` on the same image, with
-`DATABASE_URL` and `BFA_SEARCH_REGION`. The weekly rhythm is Monday
-research, so Monday early morning fits. Concurrency does not need guarding —
-the Postgres advisory lock already serializes runs — but
-`concurrencyPolicy: Forbid` keeps the log clean.
+Runs are started by hand from `/scraper`, which spawns `npm run
+scraper:bfa` in the web pod. That is the whole mechanism — there is no
+CronJob, deliberately: the research step is a Monday routine someone sits
+down for anyway, and the filters (region, radius, minimum age) are chosen
+per run on that page.
+
+If it should ever run on a schedule, it is a CronJob on the same image
+running `npm run scraper:bfa` with `DATABASE_URL` and `BFA_SEARCH_REGION` —
+no code change. Concurrency needs no guarding, the Postgres advisory lock
+already serializes runs, but `concurrencyPolicy: Forbid` keeps the log
+clean.
 
 ## Database
 
