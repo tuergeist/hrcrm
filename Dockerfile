@@ -37,6 +37,12 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 
 FROM node:22-alpine AS runner
+# Node 22 bundles an npm copy with cross-spawn 7.0.6. The application
+# override cannot patch that separate tree. npm 11.21.3 no longer bundles
+# cross-spawn; keep the runtime CLI (start/migrate/scraper) supported.
+RUN npm install --global npm@11.21.3 --ignore-scripts --no-audit --no-fund \
+  && test "$(npm --version)" = "11.21.3" \
+  && npm cache clean --force
 WORKDIR /app
 ENV NODE_ENV=production
 RUN addgroup --system --gid 1001 nodejs \
